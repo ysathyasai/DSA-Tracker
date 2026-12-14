@@ -1,0 +1,51 @@
+{
+  "name": "dsa-forge",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "lint": "eslint src tests scripts *.ts",
+    "test": "vitest run tests/unit",
+    "test:e2e": "playwright test",
+    "test:cloud": "firebase emulators:exec --project demo-forge --only auth,firestore 'vitest run tests/rules && npm run build -- --mode emulator && FORGE_EMULATOR=1 playwright test'",
+    "deploy": "node scripts/deploy.mjs"
+  },
+  "dependencies": {
+    "@fontsource-variable/inter": "^5.2.8",
+    "dexie": "^4.2.1",
+    "dexie-react-hooks": "^4.2.0",
+    "firebase": "^12.6.0",
+    "lucide-react": "^0.562.0",
+    "papaparse": "^5.5.3",
+    "prismjs": "^1.30.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0",
+    "recharts": "^3.6.0",
+    "uuid": "^13.0.2"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.39.0",
+    "@firebase/rules-unit-testing": "^5.0.0",
+    "@playwright/test": "^1.57.0",
+    "@tailwindcss/vite": "^4.1.0",
+    "@types/node": "^24.0.0",
+    "@types/papaparse": "^5.5.0",
+    "@types/prismjs": "^1.26.5",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "@vitejs/plugin-react": "^5.1.0",
+    "eslint": "^9.39.0",
+    "fake-indexeddb": "^6.2.0",
+    "firebase-tools": "^15.0.0",
+    "prettier": "^3.7.0",
+    "tailwindcss": "^4.1.0",
+    "typescript": "~5.9.3",
+    "typescript-eslint": "^8.49.0",
+    "vite": "^7.3.0",
+    "vite-plugin-pwa": "^1.2.0",
+    "vitest": "^4.0.0"
+  }
+}

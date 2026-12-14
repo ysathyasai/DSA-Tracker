@@ -1,0 +1,94 @@
+import Dexie, { type Table } from 'dexie'
+import { matches, type Row } from './model'
+
+export interface Change {
+  op: string
+  record: string
+  parents: string[]
+  revision: number
+  updated: number
+  device: string
+  deleted: boolean
+  value: Row
+  pending: 0 | 1
+}
+export type Edit = { value: Row; base?: Change[]; deleted?: boolean }
+export class ForgeDB extends Dexie {
+  changes!: Table<Change, string>
+  meta!: Table<{ key: string; value: string }, string>
+  constructor(public account: string) {
+    super('forge-' + account)
+    this.version(1).stores({ changes: 'op,record', meta: 'key' })
+    this.version(2)
+      .stores({ changes: 'op,record,pending,updated' })
+      .upgrade((tx) =>
+        tx
+          .table('changes')
+          .toCollection()
+          .modify((c) => {
+            c.pending ??= 1
+          }),
+      )
+  }
+  async commit(edits: Edit[]) {
+    return this.transaction('rw', this.changes, this.meta, async () => {
+      let device = (await this.meta.get('device'))?.value
+      if (!device) {
+        device = crypto.randomUUID()
+        await this.meta.put({ key: 'device', value: device })
+      }
+      const problems = live(heads(await this.changes.toArray())).filter((r) => r.kind === 'problem')
+      for (const { value, base = [], deleted = false } of edits) {
+        if (!value.id || base.some((c) => c.record !== value.id)) throw Error('Invalid record identity')
+        if (value.kind === 'problem' && !deleted) {
+          if (problems.some((p) => p.id !== value.id && matches(p, value)))
+            throw Error('Problem already exists. Record an attempt instead.')
+          problems.push(value)
+        }
+        const change: Change = {
+          op: crypto.randomUUID(),
+          record: value.id,
+          parents: base.map((c) => c.op),
+          revision: 1 + Math.max(0, ...base.map((c) => c.revision)),
+          device,
+          updated: Date.now(),
+          deleted,
+          value,
+          pending: 1,
+        }
+        if (new Blob([JSON.stringify(change)]).size > 850000)
+          throw Error('This record exceeds 850 KB. Shorten its text before saving.')
+        await this.changes.add(change)
+      }
+    })
+  }
+  async receive(incoming: Change[]) {
+    await this.transaction('rw', this.changes, async () => {
+      for (const item of incoming) {
+        const local = await this.changes.get(item.op)
+        if (local && (local.record !== item.record || local.device !== item.device))
+          throw Error('Version ID collision. Export a backup.')
+        if (!local || local.pending) await this.changes.put({ ...item, pending: 0 })
+      }
+    })
+  }
+}
+// Only explicitly superseded versions leave the set of competing heads.
+export function heads(changes: Change[]) {
+  const ancestors = new Set(changes.flatMap((c) => c.parents))
+  const map = new Map<string, Change[]>()
+  for (const c of changes)
+    if (!ancestors.has(c.op)) {
+      const list = map.get(c.record) || []
+      list.push(c)
+      list.sort(
+        (a, b) =>
+          Number(a.deleted) - Number(b.deleted) || b.revision - a.revision || a.op.localeCompare(b.op),
+      )
+      map.set(c.record, list)
+    }
+  return map
+}
+export function live(map: Map<string, Change[]>) {
+  return [...map.values()].filter((a) => !a[0].deleted).map((a) => a[0].value)
+}
