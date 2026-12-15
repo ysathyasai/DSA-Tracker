@@ -422,6 +422,7 @@ export function Dashboard() {
                 ' missed easy'
               : 'Record a contest to assess question selection and time management.'}
           </p>
+          <LinkTo page="mocks">Practise a timed round</LinkTo>
         </Panel>
       </div>
     </>

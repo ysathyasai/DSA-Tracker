@@ -92,7 +92,7 @@ export function Settings() {
   async function clear() {
     if (
       !confirm(
-        'Export your local archive and clear this device’s account cache? Unsynced changes will be available only in the downloaded archive.',
+        'Export your local archive and clear this device’s account cache? Unsynced records will be available only in the download. Any unfinished mock round will be lost.',
       )
     )
       return
@@ -120,7 +120,8 @@ export function Settings() {
       <Panel title="Backup & migration">
         <p>
           JSON includes every version, deletion and conflict in this workspace. CSV exports current
-          records. Imports preview changes and keep existing versions.
+          records. Finish any active mock round before exporting to include it. Imports preview changes
+          and keep existing versions.
         </p>
         <div className="actions">
           <button className="primary" onClick={() => download(archive(changes))}>

@@ -12,6 +12,7 @@ import {
   BookOpen,
   BrainCircuit,
   Trophy,
+  TimerReset,
   NotebookPen,
   Settings2,
   Search,
@@ -40,6 +41,7 @@ import { Dashboard, Planner, TimerDialog } from './Dashboard'
 import { Problems, Editor, Details, Revisions, Review, View, Journal, Contests } from './Records'
 import { Roadmap, Topic, Lab, Vault } from './Training'
 import { Settings, DataDialog } from './Settings'
+import { MockRounds, RoundReminder } from './MockRounds'
 
 const pages = {
   dashboard: ['Dashboard', LayoutDashboard, Dashboard],
@@ -49,6 +51,7 @@ const pages = {
   planner: ['Daily planner', CalendarDays, Planner],
   journal: ['Why I failed', NotebookPen, Journal],
   contests: ['Contests', Trophy, Contests],
+  mocks: ['Mock rounds', TimerReset, MockRounds],
   lab: ['Pattern lab', BrainCircuit, Lab],
   vault: ['C++ vault', BookOpen, Vault],
   settings: ['Settings & data', Settings2, Settings],
@@ -278,7 +281,7 @@ function Workspace({ user }: { user: User | null }) {
             <small>Workspace</small>
             {nav(routes.slice(0, 5))}
             <small>Training</small>
-            {nav(routes.slice(5, 9))}
+            {nav(routes.slice(5, -1))}
           </nav>
           <nav className="bottom">
             {install && (
@@ -357,6 +360,7 @@ function Workspace({ user }: { user: User | null }) {
             </div>
           </header>
           <main>
+            {page !== 'mocks' && <RoundReminder />}
             {updateSW && (
               <button className="secondary" onClick={updateSW}>
                 Update available · Reload

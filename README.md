@@ -17,6 +17,16 @@ The shell works without Firebase. **Local only** means the current browser profi
 
 Use Ctrl/⌘ K to find a page, topic or record. Press N to log a problem. Log time either on attempts or in separate study sessions to avoid counting the same minutes twice.
 
+## Mock rounds
+
+Open **Training → Mock rounds** to practise offline with eight built-in problems. Choose a single interview question or scan three contest questions before choosing the order. Each contest includes an easy problem and hides difficulty until review. Set the timer from 1 to 180 minutes.
+
+1. Write your plan, predict the outputs of three cases, draft your C++17 solution and estimate its cost. The app checks the predictions. You assess whether you solved the problem and record any outside help. Revealing a hint marks the attempt as assisted.
+2. The countdown continues if you navigate away or reload. The draft stays in the current browser and account. Return from the reminder on any other page. At expiry you can still mark your results.
+3. Choose **Finish round** to save the results, notes, timing and code in Contests. Completed rounds use the normal sync queue and JSON backup. Finish before clearing browser data or exporting to another device. Avoid running the focus timer alongside a round.
+4. Replay the reference algorithm one step at a time. Change the input to test up to 24 integers. Use **Schedule revision** to review and save a new tracker entry, or **Log mistake** to carry incorrect predictions into the journal. Leave the tracker time blank to count the round only once.
+5. The retry queue uses your latest round for each problem. An unaided solve with three correct predictions clears the problem from the queue.
+
 ## Connect a Spark project
 
 1. Create or select a dedicated project on the no-cost **Spark** plan in [Firebase Console](https://console.firebase.google.com/). Leave billing disabled. Select classic Firebase Hosting.

@@ -1,0 +1,315 @@
+.roundReminder {
+  padding: 10px 14px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  background: var(--glow);
+  color: var(--accent);
+}
+.roundReminder b {
+  margin-left: auto;
+}
+.notebook .check + .check {
+  margin-top: 10px;
+}
+.roundSetup {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(300px, 1fr);
+  gap: var(--gap);
+}
+.roundList {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  gap: 10px;
+}
+.roundList button {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  text-align: left;
+  gap: 5px;
+  border-radius: 11px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  padding: 14px;
+  overflow-wrap: anywhere;
+}
+.roundList button:hover,
+.caseLine:hover {
+  border-color: var(--muted);
+}
+.roundList button[aria-pressed='true'],
+.caseLine[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--accent) 6%, var(--surface));
+  border-color: var(--accent);
+}
+.modes button {
+  padding: 17px;
+  position: relative;
+}
+.modes button:after {
+  content: '';
+  position: absolute;
+  top: 16px;
+  right: 16px;
+  width: 15px;
+  height: 15px;
+  border: 1px solid var(--muted);
+  border-radius: 50%;
+}
+.modes button[aria-pressed='true']:after {
+  background: var(--accent);
+  border-color: var(--accent);
+  box-shadow: inset 0 0 0 3px var(--surface);
+}
+.modes strong {
+  font-size: 16px;
+  color: var(--text);
+  margin-top: 8px;
+}
+.builder > p {
+  font-size: 12px;
+  margin-bottom: 0;
+}
+.builder .primary {
+  width: 100%;
+}
+.setupFields,
+.replayControls {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 98px;
+  gap: 14px;
+  align-items: center;
+}
+.setupFields {
+  margin: 6px 0;
+}
+.setupFields p {
+  font-size: 13px;
+}
+.playbook > div:not(.panelTitle) {
+  display: flex;
+  gap: 13px;
+  margin-top: 21px;
+}
+.playbook p {
+  font-size: 13px;
+  margin: 3px 0;
+}
+.activeRound {
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+}
+.roundClock.panel {
+  padding: 14px 18px;
+  position: sticky;
+  top: 8px;
+  z-index: 1;
+}
+.roundClock .actions {
+  gap: 16px;
+}
+.roundClock h2 {
+  font-size: 21px;
+  font-variant-numeric: tabular-nums;
+}
+.roundClock .subtle {
+  margin-left: auto;
+}
+.roundClock .progress {
+  margin-top: 12px;
+  height: 4px;
+}
+.overviewLink {
+  align-self: flex-start;
+}
+.scan small {
+  margin-top: auto;
+  color: var(--accent);
+}
+.notebook .statement {
+  color: var(--text);
+  font-size: 15px;
+}
+.limits {
+  font-size: 12px;
+  color: var(--secondary);
+  overflow-wrap: anywhere;
+}
+.notebook h3 {
+  margin: 24px 0 3px;
+}
+.notebook fieldset:disabled {
+  opacity: 0.7;
+}
+.guess {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 98px;
+  align-items: center;
+  margin: 10px 0 0;
+}
+.guess input {
+  text-align: center;
+}
+.notebook .check {
+  margin-top: 20px;
+  font-size: 14px;
+  color: var(--text);
+}
+.notebook .check + p {
+  font-size: 12px;
+  margin-bottom: 0;
+}
+.roundStats {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+.roundStats b {
+  font-size: 21px;
+  font-variant-numeric: tabular-nums;
+}
+.roundAdvice {
+  color: var(--secondary);
+  font-size: 13px;
+  margin: 16px 0;
+  padding: 12px 16px;
+  background: var(--glow);
+  border-left: 3px solid var(--accent);
+  border-radius: 0 8px 8px 0;
+}
+.activeRound > .roundAdvice {
+  margin: 0;
+}
+.reviewTask {
+  margin-top: 20px;
+}
+.reviewTask details {
+  margin: 8px 0 0;
+}
+.reviewTask .actions + details {
+  margin-top: 20px;
+}
+.walkthrough {
+  margin-top: 12px;
+  padding: 16px;
+  background: var(--bg);
+  border-radius: 10px;
+}
+.walkthrough p {
+  font-size: 13px;
+}
+.caseLine {
+  width: 100%;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  margin: 3px 0;
+  padding: 10px;
+  text-align: left;
+  font-size: 13px;
+  background: var(--surface);
+}
+.replayControls label:only-child {
+  grid-column: 1/-1;
+}
+.replayControls input {
+  background: var(--surface);
+}
+.traceCells {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.traceCells > div {
+  display: grid;
+  text-align: center;
+  padding: 3px 8px 7px;
+  border: 1px solid var(--line);
+  min-width: 36px;
+  border-radius: 7px;
+  background: var(--surface);
+}
+.traceCells .marked {
+  background: var(--glow);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.frameText {
+  margin: 14px 0;
+  color: var(--secondary);
+}
+.playback {
+  margin-top: 10px;
+  font-size: 13px;
+  gap: 4px;
+}
+.playback strong {
+  margin-left: auto;
+}
+@media (max-width: 980px) {
+  .roundSetup {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 640px) {
+  .roundList:not(.modes) {
+    grid-auto-flow: row;
+    gap: 7px;
+  }
+  .roundList:not(.modes) button {
+    padding: 10px 12px;
+  }
+  .roundList:not(.modes, .scan) button {
+    flex-direction: row;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .roundList:not(.modes) small {
+    text-align: right;
+  }
+  .modes button {
+    padding: 12px;
+  }
+  .modes strong {
+    font-size: 14px;
+  }
+  .setupFields,
+  .replayControls {
+    gap: 10px;
+    grid-template-columns: minmax(0, 1fr) 84px;
+  }
+  .roundStats {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .roundClock.panel {
+    padding: 10px 12px;
+  }
+  .roundClock .actions {
+    gap: 9px;
+  }
+  .roundClock h2 {
+    font-size: 17px;
+  }
+  .roundClock .actions > div {
+    order: 1;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    font-size: 12px;
+  }
+  .walkthrough {
+    padding: 12px;
+  }
+  .playback strong {
+    margin: 4px 5px;
+  }
+  .guess {
+    grid-template-columns: minmax(0, 1fr) 88px;
+  }
+}

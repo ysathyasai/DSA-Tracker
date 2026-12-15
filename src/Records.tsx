@@ -2,6 +2,8 @@ import { useState, type FormEvent } from 'react'
 import { Plus, ChevronRight, Trash2, History, Pen, Clock3, FileUp } from 'lucide-react'
 import { LineChart, Line, CartesianGrid, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts'
 import { type Change, type Edit } from './database'
+import { readRound } from './rounds'
+import { RoundReview } from './RoundReview'
 import {
   create,
   day,
@@ -30,6 +32,7 @@ import {
   Activity,
   clock,
   useClock,
+  LinkTo,
 } from './ui'
 
 const questions = [
@@ -72,6 +75,7 @@ export function Editor({ initial, base }: { initial: Row; base?: Change[] }) {
     attempt = kind === 'attempt',
     contest = kind === 'contest'
   const existing = !!base
+  const mock = contest && !!initial.round && !!readRound(initial.round)
   const [parent] = useState(() => map.get(initial.problem))
 
   const [r, set] = useState<Row>(() => ({
@@ -252,7 +256,7 @@ export function Editor({ initial, base }: { initial: Row; base?: Change[] }) {
                 )
               )}
               {!['topic'].includes(kind) && field('date', 'Date', 'date', true)}
-              {(problem || contest) && field('platform', 'Platform', platforms, true)}
+              {(problem || (contest && !mock)) && field('platform', 'Platform', platforms, true)}
               {problem && (
                 <>
                   {field('url', 'Problem URL', 'url')}
@@ -295,9 +299,17 @@ export function Editor({ initial, base }: { initial: Row; base?: Change[] }) {
               )}
               {contest && (
                 <>
-                  {Object.entries(contestFields).map(([k, v]) => field(k, v, 'number'))}
-                  {field('minutes', 'Contest duration (min)', 'number')}
-                  {field('perProblem', 'Time per problem', 'textarea')}
+                  {mock ? (
+                    <p className="span">
+                      The round keeps your original results and timings. Add your reflections below.
+                    </p>
+                  ) : (
+                    <>
+                      {Object.entries(contestFields).map(([k, v]) => field(k, v, 'number'))}
+                      {field('minutes', 'Contest duration (min)', 'number')}
+                      {field('perProblem', 'Time per problem', 'textarea')}
+                    </>
+                  )}
                   {field('mistakes', 'Mistakes', 'textarea')}
                   <h3 className="span">Post-contest analysis</h3>
                   {questions.map((q, i) => field('question' + i, q, 'textarea'))}
@@ -581,10 +593,14 @@ export function Details({ row: p, base }: { row: Row; base?: Change[] }) {
 }
 export function View({ row: r }: { row: Row }) {
   const { open, close } = useForge()
+  const round = r.kind === 'contest' && r.round ? readRound(r.round) : undefined
+  const hidden = ['kind', 'id', 'title', 'problem', 'code']
+  if (round) hidden.push('round', 'perProblem', 'platform', 'solved', 'missed', 'minutes', 'attempted')
   return (
-    <Modal title={r.title} close={close}>
+    <Modal title={r.title} close={close} wide={!!round}>
+      {round && <RoundReview row={r} round={round} />}
       {Object.entries(r)
-        .filter(([k, v]) => v && !['kind', 'id', 'title', 'problem', 'code'].includes(k))
+        .filter(([k, v]) => v && !hidden.includes(k))
         .map(([k, v]) => (
           <p key={k}>
             <b>{k.startsWith('question') ? questions[+k.slice(8)] : contestFields[k] || k}</b>
@@ -746,6 +762,7 @@ export function Contests() {
   return (
     <>
       <Heading title="Contests" description="Track assessments and review your decisions.">
+        <LinkTo page="mocks">Mock rounds</LinkTo>
         <button className="secondary" onClick={() => open('import', undefined, 'contest')}>
           Import CSV
         </button>
