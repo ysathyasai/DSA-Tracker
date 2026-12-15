@@ -22,6 +22,7 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { day, shift, duration, percent, create, solved, num } from './model'
+import { lineup } from './revisionPlan'
 import {
   Activity,
   Panel,
@@ -166,8 +167,9 @@ export function plan(ctx: Context) {
   const failed = data.problems.find(
     (p) => ['Stuck', 'Attempted'].includes(p.status) && !data.due.includes(p),
   )
-  for (const p of data.due.slice(0, 3))
-    add('Revise ' + p.title, 20, History, 'orange', () => open('review', p))
+  const ready = ctx.forecast.week[0].items.filter((i) => ctx.map.get(i.problem.id)?.length === 1)
+  for (const { problem: p, minutes } of lineup(ready, left, 'All due', '').chosen.slice(0, 3))
+    add('Revise ' + p.title, minutes, History, 'orange', () => open('review', p))
   if (failed) add('Retry ' + failed.title, 30, SquareCode, 'blue', () => open('details', failed))
   if (weak)
     add('Practice ' + (weak.weak?.split(',')[0] || weak.title), 30, Target, 'pink', () =>
@@ -233,7 +235,7 @@ function Plan({ short = false }) {
   )
 }
 function Weekly() {
-  const { data } = useForge()
+  const { data, open } = useForge()
   const [range, set] = useState(7)
   const days = Array.from({ length: range }, (_, i) => shift(day(), i - range + 1))
   const start = days[0]
@@ -283,6 +285,9 @@ function Weekly() {
           </AreaChart>
         </ResponsiveContainer>
       </div>
+      <button className="textLink" onClick={() => open('weekly')}>
+        Weekly review <ChevronRight />
+      </button>
     </Panel>
   )
 }
@@ -382,7 +387,13 @@ export function Dashboard() {
               <ArrowRight />
             </button>
           ))}
-          {!data.due.length && <p>Your next review is scheduled when you log a solve.</p>}
+          {!data.due.length && (
+            <p>
+              {data.problems.some((p) => p.next)
+                ? 'All caught up for today.'
+                : 'Your next review is scheduled when you log a solve.'}
+            </p>
+          )}
           <p>Recall retention · {data.recall}%</p>
           <p>Pattern accuracy · {data.patterns}%</p>
         </Panel>
@@ -450,6 +461,7 @@ export function Planner() {
           </h1>
           <Bar value={percent(data.minutes(shift(day(), -6)), num(settings.weekly))} />
           <p>Rolling seven days. Record time once, either on your attempt or as a separate session.</p>
+          <LinkTo page="revisions">See the revision forecast</LinkTo>
         </Panel>
       </div>
       <Weekly />

@@ -1,18 +1,15 @@
 import { useState, type FormEvent } from 'react'
-import { Plus, ChevronRight, Trash2, History, Pen, Clock3, FileUp } from 'lucide-react'
+import { Plus, ChevronRight, Trash2, History, Pen, FileUp } from 'lucide-react'
 import { LineChart, Line, CartesianGrid, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts'
 import { type Change, type Edit } from './database'
 import { readRound } from './rounds'
 import { RoundReview } from './RoundReview'
 import {
   create,
-  day,
   levels,
   platforms,
   reasons,
   feedback,
-  grades,
-  review,
   outcomes,
   problemId,
   matches,
@@ -20,20 +17,7 @@ import {
   type Row,
   weights,
 } from './model'
-import {
-  Modal,
-  useForge,
-  Heading,
-  Panel,
-  Empty,
-  Field,
-  Code,
-  External,
-  Activity,
-  clock,
-  useClock,
-  LinkTo,
-} from './ui'
+import { Modal, useForge, Heading, Panel, Empty, Field, Code, External, Activity, LinkTo } from './ui'
 
 const questions = [
   'Did I read all questions before coding?',
@@ -622,94 +606,6 @@ export function View({ row: r }: { row: Row }) {
           Delete
         </button>
       </div>
-    </Modal>
-  )
-}
-export function Revisions() {
-  const { data, open } = useForge()
-  return (
-    <>
-      <Heading
-        title="Revisions"
-        description={data.due.length + ' due · ' + data.recall + '% successful recall'}
-      />
-      {['Due now', 'Upcoming'].map((name, i) => {
-        const list = i
-          ? data.problems.filter((r) => r.next > day()).sort((a, b) => a.next.localeCompare(b.next))
-          : data.due
-        return (
-          <Panel key={name} title={name}>
-            {list.map((p) => (
-              <button key={p.id} className="line" onClick={() => open('review', p)}>
-                <div>
-                  <b>{p.title}</b>
-                  <small>
-                    {p.topic} · {p.next}
-                  </small>
-                </div>
-                Start <ChevronRight />
-              </button>
-            ))}
-            {!list.length && <p>{i ? 'Log a solve to schedule recall.' : 'Nothing due today.'}</p>}
-          </Panel>
-        )
-      })}
-      <Panel title="Revision history">
-        <Activity rows={data.revisions} />
-      </Panel>
-    </>
-  )
-}
-export function Review({ row: p, base }: { row: Row; base?: Change[] }) {
-  const { save, close } = useForge()
-  const [start] = useState(Date.now),
-    [code, set] = useState(''),
-    [show, reveal] = useState(false)
-  const seconds = useClock(start)
-  async function rate(grade: string) {
-    const r = review(p, grade)
-    const attempt = create('revision', {
-      title: p.title,
-      problem: p.id,
-      topic: p.topic || '',
-      grade,
-      code,
-      minutes: String(Math.max(1, Math.round(seconds / 60))),
-      seconds: String(seconds),
-      next: r.next,
-    })
-    if (await save([{ value: r, base }, { value: attempt }], 'Next revision · ' + r.next)) close()
-  }
-  return (
-    <Modal title={p.title} close={close} wide>
-      <div className="actions">
-        <Clock3 />
-        {clock(seconds)} <External url={p.url} />
-        {p.platform}
-      </div>
-      <p>
-        {p.statement ||
-          'Read the original question. Reconstruct the algorithm and dry-run one edge case.'}
-      </p>
-      <Field type="code" label="Your reasoning and C++ solution" value={code} set={set} />
-      {!show ? (
-        <button className="primary" disabled={!code.trim()} onClick={() => reveal(true)}>
-          Compare & rate
-        </button>
-      ) : (
-        <>
-          <p>{p.approach}</p>
-          <Code code={p.code} />
-          <h3>How well did you recall it?</h3>
-          <div className="actions">
-            {grades.map((g) => (
-              <button className="secondary" key={g} onClick={() => rate(g)}>
-                {g} · {review(p, g).next}
-              </button>
-            ))}
-          </div>
-        </>
-      )}
     </Modal>
   )
 }

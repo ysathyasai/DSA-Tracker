@@ -22,11 +22,15 @@ export function archive(changes: Change[]) {
     2,
   )
 }
-export function download(content: string, ext = 'json') {
+const exportTypes = {
+  json: 'application/json',
+  csv: 'text/csv',
+  ics: 'text/calendar;charset=utf-8',
+  txt: 'text/plain;charset=utf-8',
+}
+export function download(content: string, ext: keyof typeof exportTypes = 'json') {
   const link = document.createElement('a')
-  link.href = URL.createObjectURL(
-    new Blob([content], { type: ext === 'json' ? 'application/json' : 'text/csv' }),
-  )
+  link.href = URL.createObjectURL(new Blob([content], { type: exportTypes[ext] }))
   link.download = 'dsa-forge-' + new Date().toISOString().replace(/[:.]/g, '-') + '.' + ext
   link.click()
   setTimeout(() => URL.revokeObjectURL(link.href), 5000)

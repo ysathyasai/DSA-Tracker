@@ -1,0 +1,73 @@
+.weekSteps {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  text-align: center;
+  gap: 10px;
+}
+.weekSteps b {
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+.weekTip {
+  margin: 18px 0;
+  padding: 15px 18px;
+  border-radius: 11px;
+  background: var(--glow);
+}
+.weekTip h2 {
+  font-size: 15px;
+  color: var(--accent);
+}
+.weekTip p {
+  margin: 6px 0;
+  font-size: 13px;
+  color: var(--secondary);
+}
+.weekTable {
+  font-size: 13px;
+  width: 100%;
+  font-variant-numeric: tabular-nums;
+  margin: 15px 0;
+}
+.weekTable caption {
+  font-weight: 570;
+  text-align: left;
+  padding-bottom: 9px;
+}
+.weekTable tr {
+  border-bottom: 1px solid var(--line);
+}
+.weekTable th,
+.weekTable td {
+  color: var(--secondary);
+  padding: 8px 4px;
+  text-align: right;
+  font-weight: 460;
+}
+.weekTable th:first-child {
+  text-align: left;
+}
+.weekTable td:nth-child(2) {
+  color: var(--text);
+  font-weight: 650;
+}
+.weekTable thead th {
+  font-size: 12px;
+  color: var(--muted);
+}
+.weekTable td {
+  white-space: nowrap;
+}
+@media (max-width: 480px) {
+  .weekTable {
+    font-size: 12px;
+  }
+  .weekTable th,
+  .weekTable td {
+    padding: 8px 2px;
+  }
+  .weekSteps b {
+    font-size: 14px;
+  }
+}

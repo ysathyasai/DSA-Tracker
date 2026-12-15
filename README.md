@@ -17,6 +17,13 @@ The shell works without Firebase. **Local only** means the current browser profi
 
 Use Ctrl/⌘ K to find a page, topic or record. Press N to log a problem. Log time either on attempts or in separate study sessions to avoid counting the same minutes twice.
 
+## Plan a study week
+
+- **Revisions → Next seven days** groups overdue problems with today. Pick a date to see its problems. The forecast and daily planner use the median of up to five timed reviews per problem. New problems use the median of the latest 15 timed reviews across all problems, or 10 minutes if there is no history.
+- **Guided review** fits due problems into a time budget, oldest first. Filter by topic, assisted solves or difficult recall (last grade Again or Hard). Reconstruct the solution before revealing previous code and mistakes. A rating saves a revision and reschedules the problem. Skip leaves the date unchanged. Pause and resume in the same browser and account. Only completed reviews enter sync and backups.
+- **Export calendar** downloads a seven-day iCalendar snapshot with an all-day event for each day with reviews. It includes counts and estimates. Problem titles are optional and code is always excluded. Importing the file creates a static calendar copy. Later changes in Forge do not change those events.
+- **Dashboard or Daily planner → Study time → Weekly review** compares consecutive seven-day periods. Use the arrows to revisit earlier weeks. Counts reflect recorded attempts, including retries, and separate assisted and independent results. The recommendation uses the selected week's data. **Save report** downloads a text summary without solution code.
+
 ## Mock rounds
 
 Open **Training → Mock rounds** to practise offline with eight built-in problems. Choose a single interview question or scan three contest questions before choosing the order. Each contest includes an easy problem and hides difficulty until review. Set the timer from 1 to 180 minutes.

@@ -14,6 +14,7 @@ import 'prismjs/components/prism-cpp'
 import { type User } from 'firebase/auth'
 import type { Row, stats, mastery } from './model'
 import type { ForgeDB, Change, Edit } from './database'
+import type { schedule } from './revisionPlan'
 import type { State } from './cloud'
 
 export function go(page: string) {
@@ -30,6 +31,7 @@ export interface Context {
   topics: Row[]
   scores: Record<string, ReturnType<typeof mastery>>
   data: ReturnType<typeof stats>
+  forecast: ReturnType<typeof schedule>
   state: State
   message: string
   last: string

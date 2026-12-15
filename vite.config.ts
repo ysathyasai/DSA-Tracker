@@ -37,6 +37,7 @@ export default defineConfig(({ mode }) => ({
     rollupOptions: {
       output: {
         manualChunks: {
+          react: ['react', 'react-dom/client'],
           auth: ['firebase/auth'],
           firestore: ['firebase/firestore'],
           charts: ['recharts'],

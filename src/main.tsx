@@ -38,7 +38,11 @@ import { ForgeDB, heads, live } from './database'
 import { create, day, stats, mastery, num, type Row } from './model'
 import { curriculum } from './library'
 import { Dashboard, Planner, TimerDialog } from './Dashboard'
-import { Problems, Editor, Details, Revisions, Review, View, Journal, Contests } from './Records'
+import { Problems, Editor, Details, View, Journal, Contests } from './Records'
+import { Revisions } from './Revisions'
+import { schedule } from './revisionPlan'
+import { Review, ReviewSprint } from './Recall'
+import { WeeklyReview } from './WeeklyReview'
 import { Roadmap, Topic, Lab, Vault } from './Training'
 import { Settings, DataDialog } from './Settings'
 import { MockRounds, RoundReminder } from './MockRounds'
@@ -167,7 +171,9 @@ function Workspace({ user }: { user: User | null }) {
       (a, b) => num(a.order) - num(b.order),
     )
     const scores = Object.fromEntries(topics.map((t) => [t.title, mastery(rows, t.title, settings)]))
-    return { settings, map, rows, topics, scores, data: stats(rows, today) }
+    const data = stats(rows, today)
+    const forecast = schedule(data.problems, data.revisions, today)
+    return { settings, map, rows, topics, scores, data, forecast }
   }, [changes, today])
   const { settings, map, data } = derived
   useEffect(() => {
@@ -392,6 +398,10 @@ function Dialogs({ dialog: d }: { dialog: Dialog }) {
       return <View row={r} />
     case 'review':
       return <Review row={r} base={d.base} />
+    case 'sprint':
+      return <ReviewSprint initial={d.text!} />
+    case 'weekly':
+      return <WeeklyReview />
     case 'topic':
       return <Topic row={r} base={d.base} />
     case 'timer':

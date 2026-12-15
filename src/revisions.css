@@ -1,0 +1,123 @@
+.revisionTop {
+  display: grid;
+  grid-template-columns: minmax(0, 1.18fr) minmax(340px, 1fr);
+  gap: var(--gap);
+}
+.forecast {
+  display: flex;
+  flex-direction: column;
+}
+.forecastTotals {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+  color: var(--muted);
+  font-size: 13px;
+}
+.forecastTotals strong {
+  font-size: 27px;
+  letter-spacing: -0.045em;
+}
+.forecastDays {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 5px;
+  margin: 12px 0;
+  flex: 1;
+}
+.forecastDays button {
+  display: flex;
+  flex-direction: column;
+  padding: 9px 0;
+  gap: 5px;
+  font-size: 13px;
+  border-radius: 9px;
+  border: 1px solid transparent;
+  font-variant-numeric: tabular-nums;
+}
+.forecastDays button:hover {
+  background: var(--hover);
+}
+.forecastDays button[aria-pressed='true'] {
+  color: var(--accent);
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--surface));
+  background: var(--glow);
+}
+.forecastDays button[aria-pressed='true'] small {
+  color: var(--accent);
+}
+.forecastBar {
+  width: min(50%, 24px);
+  min-height: 54px;
+  flex: 1;
+  display: flex;
+  align-items: end;
+  background: var(--hover);
+  border-radius: 5px;
+  overflow: hidden;
+}
+.forecastBar i {
+  background: var(--purple);
+  width: 100%;
+  border-radius: 5px;
+}
+.forecastDays button[aria-pressed='true'] i {
+  background: var(--accent);
+}
+.forecastDays small {
+  font-size: 11px;
+}
+.sessionInputs {
+  display: grid;
+  grid-template-columns: 80px minmax(0, 1fr);
+  gap: 12px;
+}
+.sessionInputs label {
+  margin: 0;
+}
+.sessionInputs label:last-child {
+  grid-column: 1/-1;
+}
+.sessionSetup p,
+.sessionSetup details {
+  font-size: 13px;
+}
+.sessionSetup details {
+  margin: 16px 0 0;
+  padding-bottom: 0;
+  color: var(--secondary);
+}
+.sessionSetup > .primary {
+  width: 100%;
+}
+.sessionProgress {
+  display: grid;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.pastMistake {
+  margin: 15px 0;
+  padding: 12px 14px;
+  background: var(--hover);
+  border-radius: 9px;
+}
+.pastMistake b {
+  color: var(--orange);
+}
+.pastMistake p {
+  margin: 5px 0;
+}
+@media (max-width: 950px) {
+  .revisionTop {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 520px) {
+  .forecastDays {
+    gap: 2px;
+  }
+  .forecastDays small {
+    font-size: 10px;
+  }
+}
