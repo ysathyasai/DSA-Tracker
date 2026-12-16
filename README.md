@@ -100,6 +100,8 @@ npm run test:e2e
 npm run test:cloud
 ```
 
-The Playwright configuration uses system Chromium if available. Otherwise install it with `npx playwright install chromium`. Run the cloud command in Bash with Java compatible with the Firebase CLI. It starts demo-forge Auth and Firestore emulators, exercises security rules and runs a separate production-optimized browser build with emulator-only test login. Ports 9099, 8181, 4173 and 4174 must be available.
+Install the test browsers with `npx playwright install chromium firefox` before running the browser suites. The local suite uses port 4173 and tests Chromium at 1440, 810 and 390 pixel widths. It prefers system Chromium when available.
 
-In this workspace the normal emulator download was blocked. The rules and cloud browser tests ran with Google's checksum-verified Cloud SDK Firestore emulator 1.23.0 on Java 25 and the Firebase CLI Auth emulator. The suite used 1440, 810 and 390 pixel Chromium viewports, including two independent signed-in contexts. Live Google sign-in, real-device installation, production Firebase sync, the public Codeforces API and external practice links still require live verification.
+Run `npm run test:cloud` in Bash with Java 21 and ports 9099, 8181 and 4174 available. The pull request workflow runs the same command with synthetic accounts in the `demo-forge` Auth and Firestore emulators. It checks Firestore rules, builds in emulator mode and tests synchronization. The cross-browser test resets cloud data in Firefox while Chromium is offline, restores the pending work from a JSON backup in a separate guest profile and checks that both signed-in browsers sync only new records after recovery.
+
+These tests do not cover live Google sign-in, real-device installation, production Firebase sync, the public Codeforces API or external practice links.
