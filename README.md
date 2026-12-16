@@ -39,8 +39,8 @@ Open **Training → Mock rounds** to practise offline with eight built-in proble
 1. Create or select a dedicated project on the no-cost **Spark** plan in [Firebase Console](https://console.firebase.google.com/). Leave billing disabled. Select classic Firebase Hosting.
 2. In Authentication → Sign-in method enable Google, select a support email and save. In Settings → Authorized domains include the project's Hosting domain. Add localhost if using Google login during local development.
 3. In Firestore Database create the default database in Standard edition, Native mode, choose a region, and start in production mode. Deployment applies the owner-only rules in this repository.
-4. In Project settings → General register a web app. Copy the public web configuration into the matching variables in .env.local or the cloud environment. Use the names from [.env.example](.env.example). Vite includes these values in the browser build. Keep private keys, service account files and Firebase CLI credentials outside the project.
-5. Authenticate the CLI in a terminal with `npx firebase login` or `npx firebase login --no-localhost` on a remote machine. Complete the Google flow on your own device. Verify the target with `npx firebase projects:list`. The account must be able to list web apps and deploy Hosting, rules, and indexes.
+4. In Project settings → General register a web app. Set `VITE_FIREBASE_PROJECT_ID` for deployment. When a project has several web apps, select one with `VITE_FIREBASE_APP_ID`. The release script retrieves the public web configuration for the build. To run a connected development build, set all four public values in .env.local using [.env.example](.env.example). Keep private keys, service account files and Firebase CLI credentials outside the project.
+5. Sign in with `npx firebase login` through the official Google flow. The release account needs read access to the web app, billing association, Authentication configuration and Firestore database metadata, plus deployment permissions for Hosting, rules and indexes.
 
 | Firebase web field | Build variable |
 | --- | --- |
@@ -51,7 +51,9 @@ Open **Training → Mock rounds** to practise offline with eight built-in proble
 
 ## Release and install
 
-Run `npm run deploy` from the repository after configuring the project. The script checks the web configuration and CLI access, builds the production site, deploys Firestore rules, indexes and Hosting, then compares the public index, manifest and worker against the build. It targets the default Hosting site named for the project ID. For a restricted cloud environment allow the project's exact Hosting and Firebase Auth domains. The emulator build lives in dist-emulator and Hosting serves dist.
+Run `npm run deploy:check` for a read-only check. Without a project ID, discovery requires exactly one accessible active project named DSA Forge. The check verifies the billing association, registered web app, authorized Hosting domain, Google provider and default Native mode Standard edition Firestore database. It stops if billing is enabled, a billing account is attached, a check fails or local settings conflict with the registered app. The check makes no billing changes. The CLI's authenticated HTTP client is an internal module, so recheck this integration when updating firebase-tools.
+
+Run `npm run deploy` for the explicitly selected project. The release repeats the checks, builds the PWA with the verified public configuration, rechecks billing, then deploys Firestore rules, indexes and classic Hosting. It compares the public root and every built file byte for byte, including the manifest, worker and hashed bundles. The emulator build lives in dist-emulator and Hosting serves dist. On a restricted network, allow the Firebase management APIs, the read-only check at cloudbilling.googleapis.com, and the exact project Hosting and Auth domains.
 
 Open the verified HTTPS site online once. In **Settings & data** choose **Sign in with Google**. Use the same account on both devices. Check for **Synced**, add one record from each device and verify both copies. Then test an offline edit, reconnect, and check the other device before relying on cloud backup. The public app shell contains no study records.
 
