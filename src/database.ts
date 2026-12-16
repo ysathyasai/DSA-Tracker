@@ -1,5 +1,6 @@
 import Dexie, { type Table } from 'dexie'
-import { matches, type Row } from './model'
+import type { Row } from './model'
+import { ProblemIndex } from './problemIndex'
 
 export interface Change {
   op: string
@@ -54,13 +55,17 @@ export class ForgeDB extends Dexie {
         device = crypto.randomUUID()
         await this.meta.put({ key: 'device', value: device })
       }
-      const problems = live(heads(await this.changes.toArray())).filter((r) => r.kind === 'problem')
+      const problems = new ProblemIndex()
+      if (edits.some((e) => e.value.kind === 'problem' && !e.deleted)) {
+        for (const row of live(heads(await this.changes.toArray()))) problems.add(row)
+      }
+      const batch: Change[] = []
       for (const { value, base = [], deleted = false } of edits) {
         if (!value.id || base.some((c) => c.record !== value.id)) throw Error('Invalid record identity')
         if (value.kind === 'problem' && !deleted) {
-          if (problems.some((p) => p.id !== value.id && matches(p, value)))
+          if (problems.hasOther(value))
             throw Error('Problem already exists. Record an attempt instead.')
-          problems.push(value)
+          problems.add(value)
         }
         const change: Change = {
           op: crypto.randomUUID(),
@@ -75,8 +80,9 @@ export class ForgeDB extends Dexie {
         }
         if (new Blob([JSON.stringify(change)]).size > 850000)
           throw Error('This record exceeds 850 KB. Shorten its text before saving.')
-        await this.changes.add(change)
+        batch.push(change)
       }
+      if (batch.length) await this.changes.bulkAdd(batch)
     })
   }
   async receive(incoming: Change[]) {

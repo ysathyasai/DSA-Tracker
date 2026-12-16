@@ -131,6 +131,7 @@ function Account() {
 }
 export function Settings() {
   const { open, settings, rows, changes, map, user, state, db, online } = useForge()
+  const [historyOpen, showHistory] = useState(false)
   const conflicts = [...map.values()].filter((v) => v.length > 1)
   const trash = [...map.values()].filter((v) => v[0].deleted)
   async function clear() {
@@ -211,9 +212,9 @@ export function Settings() {
             {v[0].value.title} · Deleted <ChevronRight />
           </button>
         ))}
-        <details>
+        <details onToggle={(e) => showHistory(e.currentTarget.open)}>
           <summary>Browse all version histories</summary>
-          {[...map.values()].map((v) => (
+          {historyOpen && [...map.values()].map((v) => (
             <button key={v[0].record} className="line" onClick={() => open('versions', v[0].value)}>
               {v[0].value.title} · {v[0].value.kind}
               <ChevronRight />
