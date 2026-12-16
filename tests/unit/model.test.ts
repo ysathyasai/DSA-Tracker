@@ -14,6 +14,9 @@ const problem = prepare(
     difficulty: 'Easy',
   }),
 )
+test('problem IDs stay compatible with previously synced records', () => {
+  expect(problemId(problem)).toBe('352ca029-d1d5-5f10-850f-d8e0c61e63d3')
+})
 test('concurrent creation uses platform identity and a normalized fallback', () => {
   expect(problemId(problem)).toBe(problemId({ ...problem, title: 'Renamed', id: 'different' }))
   expect(problemId({ ...problem, external: '' })).toBe(
