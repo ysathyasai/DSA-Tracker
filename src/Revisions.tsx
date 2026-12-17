@@ -46,9 +46,8 @@ function CalendarDialog({ week, close }: { week: ForecastDay[]; close: () => voi
         <button
           className="primary"
           disabled={!days.length}
-          onClick={() => {
-            download(calendar(week, db.account, titles), 'ics')
-            close()
+          onClick={async () => {
+            if (await download(calendar(week, db.account, titles), 'ics')) close()
           }}
         >
           Download .ics

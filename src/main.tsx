@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { onAuthStateChanged, type User } from 'firebase/auth'
+import type { User } from 'firebase/auth'
 import { registerSW } from 'virtual:pwa-register'
 import {
   LayoutDashboard,
@@ -17,6 +17,7 @@ import {
   Settings2,
   Search,
   PanelLeft,
+  Smartphone,
   CloudOff,
   CloudCheck,
   Cloud,
@@ -30,9 +31,10 @@ import {
   TriangleAlert,
   Download,
 } from 'lucide-react'
-import '@fontsource-variable/inter/index.css'
 import './styles.css'
-import { auth, synchronize, type State } from './cloud'
+import '@fontsource-variable/inter/index.css'
+import type { State } from './cloud'
+import { android } from './device'
 import { AppContext, type Dialog, type Context, go, Modal, useForge, clock, useClock } from './ui'
 import { ForgeDB, heads, live } from './database'
 import { create, day, stats, mastery, num, type Row } from './model'
@@ -63,16 +65,18 @@ const pages = {
 type Page = keyof typeof pages
 const routes = Object.keys(pages) as Page[]
 const current = () => routes.find((k) => k === location.hash.slice(1)) || 'dashboard'
-function Root() {
+type Services = typeof import('./cloud')
+function Root({ cloud }: { cloud?: Services }) {
+  const auth = cloud?.auth
   const [user, setUser] = useState<User | null | undefined>(auth ? undefined : null)
   const [error, setError] = useState('')
   useEffect(() => {
-    if (auth) return onAuthStateChanged(auth, setUser, (e) => setError(e.message))
-  }, [])
+    if (cloud && auth) return cloud.onAuthStateChanged(auth, setUser, (e) => setError(e.message))
+  }, [cloud, auth])
   if (user === undefined) return <div className="empty">{error || 'Opening your workspace…'}</div>
-  return <Workspace key={user?.uid || 'guest'} user={user} />
+  return <Workspace key={user?.uid || 'guest'} user={user} cloud={cloud} />
 }
-function Workspace({ user }: { user: User | null }) {
+function Workspace({ user, cloud }: { user: User | null; cloud?: Services }) {
   const [db] = useState(() => new ForgeDB(user?.uid || 'guest'))
   const changes = useLiveQuery(() => db.changes.orderBy('updated').reverse().toArray(), [db])
   const last = useLiveQuery(() => db.meta.get('last'), [db])
@@ -85,19 +89,21 @@ function Workspace({ user }: { user: User | null }) {
   const [toast, notify] = useState('')
   const [drawer, setDrawer] = useState(false)
   const [collapsed, collapse] = useState(false)
-  const [timer, setClock] = useState(0)
+  const focus = useLiveQuery(async () => (await db.meta.get('timer')) ?? null, [db])
+  const timer = num(focus?.value)
   const [today, update] = useState(day())
   const seconds = useClock(timer)
   const [install, setInstall] = useState<Event & { prompt: () => Promise<void> }>()
   const [updateSW, setUpdateSW] = useState<() => void>()
   useEffect(() => {
-    const refresh = registerSW({ onNeedRefresh: () => setUpdateSW(() => () => refresh(true)) })
+    if (!android) {
+      const refresh = registerSW({ onNeedRefresh: () => setUpdateSW(() => () => refresh(true)) })
+    }
     const listen = (e: Event) => {
       e.preventDefault()
       setInstall(e as typeof install)
     }
     window.addEventListener('beforeinstallprompt', listen)
-    void db.meta.get('timer').then((v) => setClock(num(v?.value)))
     const network = () => setOnline(navigator.onLine)
     const route = () => {
       setPage(current())
@@ -124,8 +130,17 @@ function Workspace({ user }: { user: User | null }) {
     window.addEventListener('online', network)
     window.addEventListener('offline', network)
     window.addEventListener('keydown', keys)
+    if (android)
+      window.forgeBack = () => {
+        const active = document.querySelector('dialog[open]')
+        if (active) active.dispatchEvent(new Event('cancel', { cancelable: true }))
+        else if (document.querySelector('.drawer')) setDrawer(false)
+        else return false
+        return true
+      }
     const midnight = setInterval(() => update(day()), 30000)
     return () => {
+      delete window.forgeBack
       clearInterval(midnight)
       window.removeEventListener('hashchange', route)
       window.removeEventListener('online', network)
@@ -141,13 +156,13 @@ function Workspace({ user }: { user: User | null }) {
     return () => clearTimeout(id)
   }, [toast])
   useEffect(() => {
-    if (user && online)
-      return synchronize(db, (s, m = '') => {
+    if (cloud && user && online)
+      return cloud.synchronize(db, (s, m = '') => {
         report(s)
         setMessage(m)
       })
     report(online ? 'Local only' : 'Offline')
-  }, [user, db, cycle, online])
+  }, [user, db, cycle, online, cloud])
   useEffect(() => {
     if (state !== 'Sync failed') return
     const id = setTimeout(() => retry((c) => c + 1), 30000)
@@ -179,9 +194,10 @@ function Workspace({ user }: { user: User | null }) {
   useEffect(() => {
     document.documentElement.dataset.theme = settings.theme
   }, [settings.theme])
-  if (!changes) return <div className="empty">Loading local records…</div>
+  if (!changes || focus === undefined) return <div className="empty">Loading local records…</div>
   const ctx: Context = {
     ...derived,
+    cloud,
     db,
     user,
     changes,
@@ -192,10 +208,7 @@ function Workspace({ user }: { user: User | null }) {
     retry: () => retry((c) => c + 1),
     notify,
     timer,
-    setTimer: (t) => {
-      setClock(t)
-      void db.meta.put({ key: 'timer', value: String(t) })
-    },
+    focus,
     open: (type, row, text) => {
       const base = row ? map.get(row.id) : undefined
       const previous = dialog?.row
@@ -235,20 +248,24 @@ function Workspace({ user }: { user: User | null }) {
   const conflicts = [...map.values()].some((v) => v.length > 1)
   const status = conflicts
     ? 'Conflict detected'
-    : user && state === 'Synced' && changes.some((c) => c.pending)
-      ? 'Pending changes'
-      : state
+    : android
+      ? 'On this device'
+      : user && state === 'Synced' && changes.some((c) => c.pending)
+        ? 'Pending changes'
+        : state
   const Status =
     conflicts || state === 'Sync failed'
       ? TriangleAlert
-      : !online
-        ? CloudOff
-        : state === 'Synced'
-          ? CloudCheck
-          : state === 'Synchronizing'
-            ? RefreshCw
-            : Cloud
-  function nav(list: Page[]) {
+      : android
+        ? Smartphone
+        : !online
+          ? CloudOff
+          : state === 'Synced'
+            ? CloudCheck
+            : state === 'Synchronizing'
+              ? RefreshCw
+              : Cloud
+  function nav(list: Page[], compact = false) {
     return list.map((route) => {
       const [name, Icon] = pages[route]
       return (
@@ -261,7 +278,7 @@ function Workspace({ user }: { user: User | null }) {
           title={name}
         >
           <Icon />
-          <span>{name}</span>
+          <span>{compact && route === 'dashboard' ? 'Home' : name}</span>
           {route === 'revisions' && data.due.length > 0 && <em>{data.due.length}</em>}
         </a>
       )
@@ -330,7 +347,15 @@ function Workspace({ user }: { user: User | null }) {
             >
               <PanelLeft />
             </button>
-            <h2>{title}</h2>
+            <h2>
+              {android ? (
+                <span className="wordmark" aria-label={title}>
+                  DSA <strong>Forge</strong>
+                </span>
+              ) : (
+                title
+              )}
+            </h2>
             <div className="actions">
               {timer > 0 && (
                 <button className="textLink" onClick={() => ctx.open('timer')}>
@@ -374,6 +399,11 @@ function Workspace({ user }: { user: User | null }) {
             )}
             <PageComponent key={page} />
           </main>
+          {android && (
+            <nav className="quickTabs" aria-label="Quick access">
+              {nav(['dashboard', 'roadmap', 'problems', 'revisions'], true)}
+            </nav>
+          )}
         </div>
       </div>
       {dialog && <Dialogs key={dialog.type + dialog.row?.id} dialog={dialog} />}
@@ -457,4 +487,19 @@ function Palette() {
     </Modal>
   )
 }
-createRoot(document.getElementById('root')!).render(<Root />)
+const root = createRoot(document.getElementById('root')!)
+if (import.meta.env.MODE === 'android') root.render(<Root />)
+else
+  void import('./cloud')
+    .then((cloud) => root.render(<Root cloud={cloud} />))
+    .catch(() =>
+      root.render(
+        <div className="empty">
+          Couldn’t load your workspace. Reconnect and{' '}
+          <button className="textLink" onClick={() => location.reload()}>
+            try again
+          </button>
+          .
+        </div>,
+      ),
+    )

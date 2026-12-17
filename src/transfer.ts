@@ -1,4 +1,5 @@
 import { v5 as uuid } from 'uuid'
+import { android, saveDocument } from './device'
 import Papa from 'papaparse'
 import { type Change, heads } from './database'
 import {
@@ -28,12 +29,14 @@ const exportTypes = {
   ics: 'text/calendar;charset=utf-8',
   txt: 'text/plain;charset=utf-8',
 }
-export function download(content: string, ext: keyof typeof exportTypes = 'json') {
+export async function download(content: string, ext: keyof typeof exportTypes = 'json') {
+  if (android) return saveDocument(content, ext)
   const link = document.createElement('a')
   link.href = URL.createObjectURL(new Blob([content], { type: exportTypes[ext] }))
   link.download = 'dsa-forge-' + new Date().toISOString().replace(/[:.]/g, '-') + '.' + ext
   link.click()
   setTimeout(() => URL.revokeObjectURL(link.href), 5000)
+  return true
 }
 export function csv(rows: Row[]) {
   const columns = [...new Set(rows.flatMap((r) => Object.keys(r)))]

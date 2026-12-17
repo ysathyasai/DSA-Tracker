@@ -4,6 +4,17 @@ Don’t count problems. Build mastery.
 
 A React 19 + TypeScript PWA for C++ practice, built with Vite, Tailwind, Recharts and Lucide. The default profile uses Sathya Sai, 150 minutes per day and 900 minutes per rolling week. Change these in **Settings & data → Edit preferences & mastery weights**. Activity starts empty.
 
+## Android APK
+
+The standalone Android edition bundles the practice app for offline use from the first launch. It requires Android 8.0 or newer with an up-to-date Android System WebView. Download the signed APK, open it from Files, and tap **Install**. If Android asks, allow installation from that file manager for this install. No Play Store account, storage permission or network connection is required.
+
+- Use the bottom tabs for Home, Roadmap, Problems and Revisions. The menu opens training, planning and settings. Android Back dismisses a dialog or menu before navigating away.
+- **Settings & data → Export JSON** saves version history through Android’s document picker. Choose a private folder. **Import records** previews JSON and CSV files before applying changes. Saving the safety copy is required for changes to existing data. Canceling that save cancels the operation.
+- To move work between Android and Windows, export JSON on the source device, transfer it privately, then import on the destination. Finish any mock round or guided review first. The installed APK has its own storage, separate from Chrome. Uninstalling or clearing app data removes local progress.
+- This edition has no Internet permission. Google sign-in, live Firebase sync and the Codeforces API are web features. Original problem links open in a browser.
+
+See [Android build and verification](android/README.md) for the source build, signing and test commands.
+
 ## Run locally
 
 Use Node 24 and npm. From the directory containing package.json run the following commands.

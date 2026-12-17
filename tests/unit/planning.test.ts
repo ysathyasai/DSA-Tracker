@@ -178,3 +178,24 @@ test('weekly review uses disjoint local weeks and excludes future, duplicate and
   expect(weeklyReport([], today).tip.page).toBe('planner')
   expect(day(new Date(today + 'T12:00'))).toBe(today)
 })
+
+test('focus sessions recover after reopening and commit only once', async () => {
+  const db = new ForgeDB(crypto.randomUUID())
+  await db.startFocus('Binary search', 'p1')
+  db.close()
+  await db.open()
+  const focus = await db.meta.get('timer')
+  expect(focus).toMatchObject({ title: 'Binary search', problem: 'p1' })
+  const start = Number(focus?.value)
+  await expect(db.startFocus('Overlapping', '')).rejects.toThrow('already running')
+  const session = create('session', { id: 'timer-' + start, title: 'Binary search', minutes: '12' })
+  await expect(db.finishFocus(start, { ...session, title: 'X'.repeat(850001) })).rejects.toThrow(
+    '850 KB',
+  )
+  expect(await db.meta.get('timer')).toEqual(focus)
+  await db.finishFocus(start, session)
+  expect(await db.meta.get('timer')).toBeUndefined()
+  await expect(db.finishFocus(start, session)).rejects.toThrow('already ended')
+  expect(await db.changes.count()).toBe(1)
+  await db.delete()
+})

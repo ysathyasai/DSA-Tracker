@@ -13,9 +13,10 @@ export interface Change {
   pending: 0 | 1
 }
 export type Edit = { value: Row; base?: Change[]; deleted?: boolean }
+export type Metadata = { key: string; value: string; title?: string; problem?: string }
 export class ForgeDB extends Dexie {
   changes!: Table<Change, string>
-  meta!: Table<{ key: string; value: string }, string>
+  meta!: Table<Metadata, string>
   constructor(public account: string) {
     super('forge-' + account)
     this.version(1).stores({ changes: 'op,record', meta: 'key' })
@@ -30,6 +31,22 @@ export class ForgeDB extends Dexie {
           }),
       )
   }
+  async startFocus(title: string, problem: string) {
+    await this.transaction('rw', this.meta, async () => {
+      if (Number((await this.meta.get('timer'))?.value)) throw Error('A timer is already running.')
+      await this.meta.put({ key: 'timer', value: String(Date.now()), title, problem })
+    })
+  }
+
+  async finishFocus(started: number, session: Row) {
+    await this.transaction('rw', this.meta, this.changes, async () => {
+      if (!started || Number((await this.meta.get('timer'))?.value) !== started)
+        throw Error('This timer has already ended.')
+      await this.commit([{ value: session }])
+      await this.meta.delete('timer')
+    })
+  }
+
   async commit(edits: Edit[]) {
     return this.transaction('rw', this.changes, this.meta, async () => {
       let device = (await this.meta.get('device'))?.value

@@ -26,6 +26,7 @@ import {
 import { type ForgeDB, type Change } from './database'
 import { liveQuery } from 'dexie'
 
+export { signOut, onAuthStateChanged } from 'firebase/auth'
 export const emulator = import.meta.env.MODE === 'emulator'
 const cfg = emulator
   ? { projectId: 'demo-forge', apiKey: 'demo-key', authDomain: 'localhost', appId: 'demo-app' }

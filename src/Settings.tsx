@@ -1,25 +1,69 @@
+import { useLiveQuery } from 'dexie-react-hooks'
 import { useState } from 'react'
-import { signOut } from 'firebase/auth'
+import { android } from './device'
 import { Download, FileUp, RefreshCw, Cloud, ChevronRight, LogOut } from 'lucide-react'
 import { archive, download, csv, parseFile, codeforces, type Preview } from './transfer'
 import { type Kind, type Row } from './model'
-import { type Change } from './database'
-import { auth, login, emulator, eraseRemote } from './cloud'
+import { type ForgeDB, type Change } from './database'
 import { Panel, Heading, Modal, Field, useForge, go, type Dialog } from './ui'
 
+async function backup(db: ForgeDB, changes: Change[]) {
+  const saved = await download(archive(changes))
+  if (android && saved) {
+    await db.meta.put({ key: 'lastBackup', value: Date.now() + '/' + changes.length })
+  }
+  return saved
+}
+
+function DeviceStorage() {
+  const { db, changes } = useForge()
+  const last = useLiveQuery(() => db.meta.get('lastBackup'), [db])
+  const [time, count] = last?.value.split('/').map(Number) ?? [0, 0]
+  const added = changes.length - count
+  return (
+    <>
+      <p>
+        This edition saves your work offline. Export a JSON backup before uninstalling or clearing app
+        data.
+      </p>
+      {time ? (
+        <p>
+          Last backup · {new Date(time).toLocaleString()}
+          <br />
+          {added === 0
+            ? 'All saved versions included'
+            : added === 1
+              ? '1 change since backup'
+              : added + ' changes since backup'}
+        </p>
+      ) : (
+        <p>Import a backup on another device to transfer your progress.</p>
+      )}
+      <button className="primary" onClick={() => backup(db, changes)}>
+        <Download />
+        Back up now
+      </button>
+    </>
+  )
+}
+
 function Account() {
-  const { user, changes, state, message, last, retry, close, online, map } = useForge()
+  const { cloud, user, changes, state, message, last, retry, close, online, map } = useForge()
+  const auth = cloud?.auth
+  const emulator = cloud?.emulator
   const [email, set] = useState('')
   const [error, fail] = useState('')
   const [busy, wait] = useState(false)
   const pending = changes.filter((c) => c.pending).length
   const n = [...map.values()].filter((c) => c.length > 1).length
+  if (android) return <DeviceStorage />
   async function connect() {
+    if (!cloud) return
     wait(true)
     try {
       if (user && auth) {
-        await signOut(auth)
-      } else await login(email)
+        await cloud.signOut(auth)
+      } else await cloud.login(email)
     } catch (e) {
       fail(String(e))
     } finally {
@@ -96,15 +140,22 @@ export function Settings() {
       )
     )
       return
-    download(archive(changes))
+    if (!(await backup(db, changes))) return
     await db.delete()
     location.reload()
   }
   return (
     <>
-      <Heading title="Settings & data" description="Account, study preferences and recovery." />
+      <Heading
+        title="Settings & data"
+        description={
+          android
+            ? 'Backups, study preferences and recovery.'
+            : 'Account, study preferences and recovery.'
+        }
+      />
       <div className="two">
-        <Panel title="Account & sync">
+        <Panel title={android ? 'On this device' : 'Account & sync'}>
           <Account />
         </Panel>
         <Panel title="Preferences">
@@ -114,7 +165,7 @@ export function Settings() {
           <button className="secondary" onClick={() => open('edit', settings)}>
             Edit preferences & mastery weights
           </button>
-          <p>Search with Ctrl / ⌘ K · Log a problem with N</p>
+          {!android && <p>Search with Ctrl / ⌘ K · Log a problem with N</p>}
         </Panel>
       </div>
       <Panel title="Backup & migration">
@@ -124,7 +175,7 @@ export function Settings() {
           preview changes and keep existing versions.
         </p>
         <div className="actions">
-          <button className="primary" onClick={() => download(archive(changes))}>
+          <button className="primary" onClick={() => backup(db, changes)}>
             <Download />
             Export JSON
           </button>
@@ -141,8 +192,8 @@ export function Settings() {
           </button>
         </div>
         <p>
-          LeetCode, CodeChef, HackerRank and GitHub support manual entries and file imports. Codeforces
-          also supports public submissions via its API.
+          LeetCode, CodeChef, HackerRank, Codeforces and GitHub support manual entries and file imports.
+          {!android && ' Codeforces also supports public submissions via its API.'}
         </p>
       </Panel>
       <Panel title={'Conflicts · ' + conflicts.length}>
@@ -154,7 +205,7 @@ export function Settings() {
         {!conflicts.length && <p>No competing edits.</p>}
       </Panel>
       <Panel title="Recovery">
-        <p>Deleted records and earlier versions are retained until cloud erasure.</p>
+        <p>Deleted records and earlier versions are kept in your version history.</p>
         {trash.map((v) => (
           <button className="line" key={v[0].record} onClick={() => open('versions', v[0].value)}>
             {v[0].value.title} · Deleted <ChevronRight />
@@ -214,7 +265,7 @@ function Importer({ initial }: { initial: Kind }) {
     try {
       const current = await db.changes.orderBy('updated').reverse().toArray()
       if (current.length !== snapshot) throw Error('Records changed. Preview your file again.')
-      if (current.length) download(archive(current))
+      if (current.length && !(await backup(db, current))) return
       await db.transaction('rw', db.meta, db.changes, async () => {
         if ((await db.changes.count()) !== current.length) throw Error('Data changed. Retry the import.')
         await db.changes.bulkAdd(preview.changes)
@@ -254,17 +305,19 @@ function Importer({ initial }: { initial: Kind }) {
           e.target.value = ''
         }}
       />
-      <details>
-        <summary>Codeforces public API</summary>
-        <Field label="Handle" value={handle} set={type} />
-        <button
-          className="secondary"
-          disabled={busy || !handle}
-          onClick={() => read(codeforces(handle), 'json')}
-        >
-          Fetch last 100 submissions
-        </button>
-      </details>
+      {!android && (
+        <details>
+          <summary>Codeforces public API</summary>
+          <Field label="Handle" value={handle} set={type} />
+          <button
+            className="secondary"
+            disabled={busy || !handle}
+            onClick={() => read(codeforces(handle), 'json')}
+          >
+            Fetch last 100 submissions
+          </button>
+        </details>
+      )}
       {error && <p role="alert">{error}</p>}
       {preview && (
         <>
@@ -298,7 +351,7 @@ function Importer({ initial }: { initial: Kind }) {
   )
 }
 function Versions({ row, conflict, base }: { row: Row; conflict: boolean; base: Change[] }) {
-  const { changes, save, close } = useForge()
+  const { changes, save, close, db } = useForge()
   const versions = conflict ? base : changes.filter((c) => c.record === row.id)
   const [candidate, set] = useState<Row>(row)
   const [selected, select] = useState<Change>()
@@ -311,7 +364,7 @@ function Versions({ row, conflict, base }: { row: Row; conflict: boolean; base: 
       )
     )
       return
-    download(archive(changes))
+    if (!(await backup(db, changes))) return
     if (await save([{ value, deleted, base }])) close()
   }
   return (
@@ -370,14 +423,14 @@ function Versions({ row, conflict, base }: { row: Row; conflict: boolean; base: 
   )
 }
 export function DataDialog({ dialog: d }: { dialog: Dialog }) {
-  const { close, save, changes, db, notify, state, rows } = useForge()
+  const { cloud, close, save, changes, db, notify, state, rows } = useForge()
   const [confirm, set] = useState('')
   const [busy, wait] = useState(false)
   const [error, fail] = useState('')
   const r = d.row
   const erase = d.type === 'erase'
   const titles: Record<string, string> = {
-    account: 'Account & sync',
+    account: android ? 'On this device' : 'Account & sync',
     import: 'Import records',
     versions: 'Version history',
     conflict: 'Resolve conflict',
@@ -387,9 +440,10 @@ export function DataDialog({ dialog: d }: { dialog: Dialog }) {
   async function remove() {
     wait(true)
     try {
-      download(archive(changes))
+      if (!(await backup(db, changes))) return
       if (erase) {
-        await eraseRemote(db, changes)
+        if (!cloud) return
+        await cloud.eraseRemote(db, changes)
         notify('Cloud records erased. Clear the old local cache in Recovery.')
         close()
       } else if (r && (await save([{ value: r, deleted: true, base: d.base }]))) close()

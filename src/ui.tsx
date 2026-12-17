@@ -13,7 +13,7 @@ import 'prismjs/components/prism-c'
 import 'prismjs/components/prism-cpp'
 import { type User } from 'firebase/auth'
 import type { Row, stats, mastery } from './model'
-import type { ForgeDB, Change, Edit } from './database'
+import type { ForgeDB, Change, Edit, Metadata } from './database'
 import type { schedule } from './revisionPlan'
 import type { State } from './cloud'
 
@@ -23,6 +23,7 @@ export function go(page: string) {
 export type Dialog = { type: string; row?: Row; base?: Change[]; text?: string }
 export interface Context {
   db: ForgeDB
+  cloud?: typeof import('./cloud')
   user: User | null
   changes: Change[]
   map: Map<string, Change[]>
@@ -42,7 +43,7 @@ export interface Context {
   save: (edits: Edit[], message?: string) => Promise<boolean>
   notify: (text: string) => void
   timer: number
-  setTimer: (t: number) => void
+  focus: Metadata | null
 }
 export const AppContext = createContext<Context | null>(null)
 export const useForge = () => useContext(AppContext)!
@@ -202,7 +203,7 @@ export function External({ url }: { url: string }) {
       className="external"
       href={url}
       rel="noopener noreferrer"
-      target="_blank"
+      target={import.meta.env.MODE === 'android' ? '_self' : '_blank'}
       aria-label="Open original problem"
     >
       <ExternalLink />

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { AreaChart, Area, XAxis, YAxis, ResponsiveContainer, Tooltip, CartesianGrid } from 'recharts'
+import { StudyChart } from './Charts'
 import {
   CalendarDays,
   Play,
@@ -253,38 +253,16 @@ function Weekly() {
         {duration(data.minutes(start))} this period ·{' '}
         {duration(data.minutes(shift(start, -range), shift(start, -1)))} previous
       </p>
-      <div className="chart">
-        <ResponsiveContainer>
-          <AreaChart
-            data={days.map((d) => ({
-              name: new Date(d + 'T12:00').toLocaleDateString(
-                'en',
-                range === 7 ? { weekday: 'short' } : { month: 'short', day: 'numeric' },
-              ),
-              minutes: data.minutes(d, d),
-            }))}
-          >
-            <CartesianGrid stroke="var(--line)" vertical={false} />
-            <XAxis dataKey="name" axisLine={false} tickLine={false} minTickGap={20} />
-            <YAxis
-              width={32}
-              axisLine={false}
-              tickLine={false}
-              domain={[0, 'auto']}
-              allowDecimals={false}
-            />
-            <Tooltip contentStyle={{ background: 'var(--surface)', border: '1px solid var(--line)' }} />
-            <Area
-              type="monotone"
-              dataKey="minutes"
-              fill="var(--accent)"
-              stroke="var(--accent)"
-              fillOpacity={0.12}
-              strokeWidth={2}
-            />
-          </AreaChart>
-        </ResponsiveContainer>
-      </div>
+      <StudyChart
+        key={range}
+        data={days.map((d) => ({
+          name: new Date(d + 'T12:00').toLocaleDateString(
+            'en',
+            range === 7 ? { weekday: 'short' } : { month: 'short', day: 'numeric' },
+          ),
+          minutes: data.minutes(d, d),
+        }))}
+      />
       <button className="textLink" onClick={() => open('weekly')}>
         Weekly review <ChevronRight />
       </button>
@@ -473,10 +451,39 @@ export function Planner() {
   )
 }
 export function TimerDialog() {
-  const { timer, setTimer, save, close, data } = useForge()
+  const { timer, focus, db, notify, close, data } = useForge()
   const sec = useClock(timer)
-  const [title, set] = useState('Deep work')
-  const [id, link] = useState('')
+  const [title, set] = useState(focus?.title || 'Deep work')
+  const [id, link] = useState(focus?.problem || '')
+  const [busy, wait] = useState(false)
+  const [error, fail] = useState('')
+  async function toggle() {
+    if (busy) return
+    wait(true)
+    fail('')
+    try {
+      if (!timer) {
+        await db.startFocus(title || 'Deep work', id)
+      } else {
+        await db.finishFocus(
+          timer,
+          create('session', {
+            id: 'timer-' + timer,
+            title: title || 'Deep work',
+            problem: id,
+            topic: p?.topic || '',
+            minutes: String(Math.max(1, Math.round(sec / 60))),
+          }),
+        )
+        notify('Session saved')
+        close()
+      }
+    } catch (e) {
+      fail(String(e))
+    } finally {
+      wait(false)
+    }
+  }
   const p = data.problems.find((p) => p.id === id)
   return (
     <Modal title="Focus timer" close={close}>
@@ -493,37 +500,17 @@ export function TimerDialog() {
           ))}
         </select>
       </label>
+      {error && <p role="alert">{error}</p>}
       <div className="actions end">
-        {timer ? (
-          <button
-            className="primary"
-            onClick={async () => {
-              if (
-                await save([
-                  {
-                    value: create('session', {
-                      id: 'timer-' + timer,
-                      title: title || 'Deep work',
-                      problem: id,
-                      topic: p?.topic || '',
-                      minutes: String(Math.max(1, Math.round(sec / 60))),
-                    }),
-                  },
-                ])
-              ) {
-                setTimer(0)
-                close()
-              }
-            }}
-          >
-            Finish & save
-          </button>
-        ) : (
-          <button className="primary" onClick={() => setTimer(Date.now())}>
-            <Play />
-            Start focus
-          </button>
-        )}
+        <button className="primary" disabled={busy} onClick={toggle}>
+          {timer ? (
+            'Finish & save'
+          ) : (
+            <>
+              <Play /> Start focus
+            </>
+          )}
+        </button>
       </div>
     </Modal>
   )

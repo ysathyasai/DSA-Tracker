@@ -1,12 +1,31 @@
+import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwind from '@tailwindcss/vite'
 import { VitePWA } from 'vite-plugin-pwa'
+function chunks(mode: string): Record<string, string[]> {
+  const react = ['react', 'react-dom/client']
+  if (mode === 'android') return { react }
+  return { react, auth: ['firebase/auth'], firestore: ['firebase/firestore'], charts: ['recharts'] }
+}
+
 export default defineConfig(({ mode }) => ({
+  resolve: {
+    alias:
+      mode === 'android'
+        ? {
+            './Charts': fileURLToPath(new URL('./src/Charts.android.tsx', import.meta.url)),
+            '@fontsource-variable/inter/index.css': fileURLToPath(
+              new URL('./src/android.css', import.meta.url),
+            ),
+          }
+        : undefined,
+  },
   plugins: [
     react(),
     tailwind(),
     VitePWA({
+      disable: mode === 'android',
       registerType: 'prompt',
       includeAssets: ['*.png', '*.webp'],
       manifest: {
@@ -33,15 +52,10 @@ export default defineConfig(({ mode }) => ({
     }),
   ],
   build: {
-    outDir: mode === 'emulator' ? 'dist-emulator' : 'dist',
+    outDir: mode === 'android' ? 'dist-android' : mode === 'emulator' ? 'dist-emulator' : 'dist',
     rollupOptions: {
       output: {
-        manualChunks: {
-          react: ['react', 'react-dom/client'],
-          auth: ['firebase/auth'],
-          firestore: ['firebase/firestore'],
-          charts: ['recharts'],
-        },
+        manualChunks: chunks(mode),
       },
     },
   },

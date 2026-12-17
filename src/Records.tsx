@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { Plus, ChevronRight, Trash2, History, Pen, FileUp } from 'lucide-react'
-import { LineChart, Line, CartesianGrid, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts'
+import { ContestChart } from './Charts'
 import { type Change, type Edit } from './database'
 import { readRound } from './rounds'
 import { RoundReview } from './RoundReview'
@@ -669,19 +669,7 @@ export function Contests() {
       </Heading>
       <Panel title="Problems solved per contest">
         {contests.some((c) => c.solved) ? (
-          <div className="chart">
-            <ResponsiveContainer>
-              <LineChart
-                data={contests.map((c) => ({ ...c, solved: c.solved ? Number(c.solved) : null }))}
-              >
-                <CartesianGrid stroke="var(--line)" />
-                <XAxis dataKey="date" />
-                <YAxis allowDecimals={false} />
-                <Tooltip contentStyle={{ background: 'var(--surface)' }} />
-                <Line dataKey="solved" stroke="var(--accent)" />
-              </LineChart>
-            </ResponsiveContainer>
-          </div>
+          <ContestChart contests={contests} />
         ) : (
           <p>Enter solved counts to see your performance trend.</p>
         )}

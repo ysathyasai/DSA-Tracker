@@ -4,6 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "build:android": "npm run build -- --mode android && python3 android/build.py",
+    "test:android": "playwright test -c tests/android/playwright.config.ts",
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
