@@ -378,3 +378,53 @@ test('weekly report compares prior activity and exports a recommendation without
   await button(page, 'Try a mock interview').click()
   await expect(button(page, 'Start round')).toBeVisible()
 })
+
+test('a large library stays searchable offline and preserves selection across pages', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 })
+  await page.goto('/#settings')
+  await page.evaluate(() => navigator.serviceWorker.ready.then(() => true))
+  const batch = Array.from({ length: 125 }, (_, i) => ({
+    title: 'Exercise ' + String(i + 1).padStart(3, '0'),
+    date: '2025-01-01',
+    next: '2025-01-02',
+    topic: 'Arrays',
+    external: String(i + 1),
+  }))
+  await button(page, 'Import records').click()
+  await page.getByLabel('Select file').setInputFiles({
+    name: 'practice.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(batch)),
+  })
+  await button(page, 'Confirm import').click()
+  await expect(page.locator('dialog')).toHaveCount(0)
+  await route(page, 'problems')
+  await page.context().setOffline(true)
+  await page.reload()
+  await page.getByLabel('sort', { exact: true }).selectOption('Name')
+  const pager = page.getByLabel('problems page', { exact: true })
+  const rows = page.locator('.problemLine')
+  await expect(rows.first()).toContainText('Exercise 001')
+  expect(await rows.count()).toBeLessThan(batch.length)
+  await page.getByLabel('Select Exercise 001').check()
+  await button(page, 'Next problems').click()
+  await rows.first().getByRole('checkbox').check()
+  await page.getByLabel('Tag selected problems').fill('exam')
+  page.once('dialog', (dialog) => dialog.accept())
+  await button(page, 'Tag 2 problems').click()
+  await expect(page.getByLabel('Tag selected problems')).toHaveCount(0)
+  const search = page.getByLabel('Search problems')
+  await search.fill('exam')
+  await expect(rows).toHaveCount(2)
+  await expect(rows.first()).toContainText('Exercise 001')
+  await search.fill('Exercise 125')
+  await expect(rows).toHaveCount(1)
+  await search.clear()
+  await expect(button(page, 'Previous problems')).toBeDisabled()
+  const last = await pager.locator('option').last().getAttribute('value')
+  await pager.selectOption({ value: last! })
+  await expect(button(page, 'Next problems')).toBeDisabled()
+  await expect(rows.last()).toContainText('Exercise 125')
+  await expect(page.locator('body')).toBeVisible()
+  expect(await page.evaluate(() => document.body.scrollWidth)).toBeLessThanOrEqual(360)
+})

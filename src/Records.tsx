@@ -1,7 +1,8 @@
-import { useState, type FormEvent } from 'react'
+import { useMemo, useState, type FormEvent } from 'react'
 import { Plus, ChevronRight, Trash2, History, Pen, FileUp } from 'lucide-react'
 import { ContestChart } from './Charts'
 import { type Change, type Edit } from './database'
+import { PagedList } from './PagedList'
 import { readRound } from './rounds'
 import { RoundReview } from './RoundReview'
 import {
@@ -96,7 +97,7 @@ export function Editor({ initial, base }: { initial: Row; base?: Change[] }) {
       />
     )
   }
-  const pickProblem = (
+  const pickProblem = ['mistake', 'session'].includes(kind) && (
     <label>
       Problem
       <select
@@ -223,7 +224,7 @@ export function Editor({ initial, base }: { initial: Row; base?: Change[] }) {
             </>
           ) : (
             <>
-              {['mistake', 'session'].includes(kind) && pickProblem}
+              {pickProblem}
               {attempt ? (
                 <h3 className="span">{r.title}</h3>
               ) : (
@@ -366,29 +367,28 @@ export function Problems() {
     [filter, set] = useState<Record<string, string>>({})
   const [ids, select] = useState<string[]>([])
   const [tag, tagSet] = useState('')
-  const filtered = data.problems
-    .filter(
-      (r) =>
-        [r.title, r.external, r.platform, r.tags, r.topic]
-          .join(' ')
-          .toLowerCase()
-          .includes(search.toLowerCase()) &&
-        Object.entries(filter).every(([k, v]) => !v || k === 'sort' || r[k] === v),
-    )
-    .sort((a, b) =>
-      filter.sort === 'Name'
-        ? a.title.localeCompare(b.title)
-        : filter.sort === 'Revision'
-          ? (a.next || 'z').localeCompare(b.next || 'z')
-          : b.date.localeCompare(a.date),
-    )
+  const query = search.trim().toLowerCase()
+  const filtered = useMemo(() => {
+    const filters = Object.entries(filter).filter(([key, value]) => key !== 'sort' && value)
+    return data.problems
+      .filter((r) => filters.every(([key, value]) => r[key] === value) &&
+        (!query || [r.title, r.external, r.platform, r.tags, r.topic].join(' ').toLowerCase().includes(query)))
+      .sort((a, b) =>
+        filter.sort === 'Name'
+          ? a.title.localeCompare(b.title)
+          : filter.sort === 'Revision'
+            ? (a.next || 'z').localeCompare(b.next || 'z')
+            : b.date.localeCompare(a.date),
+      )
+  }, [data.problems, query, filter])
+  const selected = new Set(ids)
   async function bulk() {
     if (!confirm('Add “' + tag + '” to ' + ids.length + ' problems? Previous versions stay in history.'))
       return
     if (
       await save(
         data.problems
-          .filter((r) => ids.includes(r.id))
+          .filter((r) => selected.has(r.id))
           .map((r) => ({ value: { ...r, tags: [r.tags, tag].filter(Boolean).join(', ') } })),
       )
     )
@@ -456,23 +456,25 @@ export function Problems() {
         {!!ids.length && (
           <div className="actions">
             <input
-              placeholder="Tag selected problems"
+              aria-label="Tag selected problems" placeholder="Tag selected problems"
               value={tag}
               onChange={(e) => tagSet(e.target.value)}
             />
             <button className="secondary" disabled={!tag.trim()} onClick={bulk}>
               Tag {ids.length} problems
             </button>
+            <button className="subtle" onClick={() => select([])}>Clear selection</button>
           </div>
         )}
-        {filtered.map((p) => (
+        <PagedList items={filtered} label="problems" key={JSON.stringify([query,filter])}>
+        {(p) => (
           <div className="problemLine" key={p.id}>
             <input
               type="checkbox"
               aria-label={'Select ' + p.title}
-              checked={ids.includes(p.id)}
+              checked={selected.has(p.id)}
               onChange={() =>
-                select(ids.includes(p.id) ? ids.filter((id) => id !== p.id) : [...ids, p.id])
+                select(selected.has(p.id) ? ids.filter((id) => id !== p.id) : [...ids, p.id])
               }
             />
             <button className="line" onClick={() => open('details', p)}>
@@ -485,7 +487,8 @@ export function Problems() {
               <ChevronRight />
             </button>
           </div>
-        ))}
+        )}
+        </PagedList>
         {!filtered.length && (
           <Empty
             title={data.problems.length ? 'No matching problems' : 'Start your problem library'}
