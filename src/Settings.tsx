@@ -1,3 +1,4 @@
+import { PagedList } from './PagedList'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useState } from 'react'
 import { android } from './device'
@@ -131,6 +132,7 @@ function Account() {
 }
 export function Settings() {
   const { open, settings, rows, changes, map, user, state, db, online } = useForge()
+  const [historyOpen, showHistory] = useState(false)
   const conflicts = [...map.values()].filter((v) => v.length > 1)
   const trash = [...map.values()].filter((v) => v[0].deleted)
   async function clear() {
@@ -211,14 +213,18 @@ export function Settings() {
             {v[0].value.title} · Deleted <ChevronRight />
           </button>
         ))}
-        <details>
+        <details onToggle={(e) => showHistory(e.currentTarget.open)}>
           <summary>Browse all version histories</summary>
-          {[...map.values()].map((v) => (
-            <button key={v[0].record} className="line" onClick={() => open('versions', v[0].value)}>
-              {v[0].value.title} · {v[0].value.kind}
-              <ChevronRight />
-            </button>
-          ))}
+          {historyOpen && (
+            <PagedList label="histories" items={[...map.values()]}>
+              {(v) => (
+                <button key={v[0].record} className="line" onClick={() => open('versions', v[0].value)}>
+                  {v[0].value.title} · {v[0].value.kind}
+                  <ChevronRight />
+                </button>
+              )}
+            </PagedList>
+          )}
         </details>
         {user && (
           <div className="actions">
@@ -328,11 +334,16 @@ function Importer({ initial }: { initial: Kind }) {
           </p>
           <details>
             <summary>Review records</summary>
-            {[...preview.records, ...preview.changes.map((c) => c.value)].map((r, i) => (
-              <p key={i}>
-                {r.kind} · {r.title}
-              </p>
-            ))}
+            <PagedList
+              label="import preview"
+              items={[...preview.records, ...preview.changes.map((c) => c.value)]}
+            >
+              {(r, i) => (
+                <p key={i}>
+                  {r.kind} · {r.title}
+                </p>
+              )}
+            </PagedList>
           </details>
           <p>
             Existing data will be backed up before import. Restoring older versions leaves newer history

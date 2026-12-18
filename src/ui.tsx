@@ -8,6 +8,7 @@ import {
   ClipboardCheck,
   type LucideIcon,
 } from 'lucide-react'
+import { PagedList } from './PagedList'
 import Prism from 'prismjs'
 import 'prismjs/components/prism-c'
 import 'prismjs/components/prism-cpp'
@@ -268,10 +269,14 @@ export function Bar({ value, color }: { value: number; color?: string }) {
   )
 }
 export function Activity({ rows }: { rows: Row[] }) {
-  const { open, data } = useForge()
+  const { open, map } = useForge()
+  function hasProblem(id: string) {
+    const current = map.get(id)?.[0]
+    return current?.value.kind === 'problem' && !current.deleted
+  }
   return (
-    <>
-      {rows.map((r) => (
+    <PagedList label="activities" items={rows}>
+      {(r) => (
         <button
           className="line"
           key={r.id}
@@ -284,12 +289,12 @@ export function Activity({ rows }: { rows: Row[] }) {
             </small>
           </div>
           <span>
-            {r.minutes && r.minutes + ' min'} {data.problems.some((p) => p.id === r.problem) && '•'}{' '}
+            {r.minutes && r.minutes + ' min'} {r.problem && hasProblem(r.problem) && '•'}{' '}
             <ChevronRight />
           </span>
         </button>
-      ))}
-    </>
+      )}
+    </PagedList>
   )
 }
 export function useClock(start: number) {

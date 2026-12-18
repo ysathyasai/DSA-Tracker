@@ -1,11 +1,11 @@
 import { v5 as uuid } from 'uuid'
 import { android, saveDocument } from './device'
+import { ProblemIndex } from './problemIndex'
 import Papa from 'papaparse'
 import { type Change, heads } from './database'
 import {
   create,
   day,
-  matches,
   problemId,
   platforms,
   prepare,
@@ -239,11 +239,19 @@ export function parseFile(text: string, format: string, kind: Kind, current: Cha
   const ignored = new Set<string>()
   let skipped = 0,
     collisions = 0
-  const all = [...existing.values()].flat().map((c) => c.value)
+  const problems = new ProblemIndex()
+  const ids = new Set<string>()
+  const contests = new Set<string>()
+  function remember(row: Row) {
+    ids.add(row.id)
+    problems.add(row)
+    if (row.kind === 'contest') contests.add(row.date + ':' + row.title)
+  }
+  for (const group of existing.values()) for (const change of group) remember(change.value)
   for (const group of heads(versions).values()) {
     const row = group[0].value
-    if (all.some((a) => a.id !== row.id && matches(a, row))) ignored.add(row.id)
-    else all.push(row)
+    if (problems.hasOther(row)) ignored.add(row.id)
+    else remember(row)
   }
   const changes = versions.filter((c) => {
     const old = known.get(c.op)
@@ -258,19 +266,16 @@ export function parseFile(text: string, format: string, kind: Kind, current: Cha
   for (const r of incoming) {
     if (
       ignored.has(r.problem) ||
-      all.some(
-        (a) =>
-          a.id === r.id ||
-          matches(a, r) ||
-          (a.kind === r.kind && a.date === r.date && a.title === r.title && a.kind === 'contest'),
-      )
+      ids.has(r.id) ||
+      problems.hasOther(r) ||
+      (r.kind === 'contest' && contests.has(r.date + ':' + r.title))
     ) {
       skipped++
       ignored.add(r.id)
       continue
     }
     records.push(r)
-    all.push(r)
+    remember(r)
   }
   for (const v of heads([...current, ...changes]).values()) if (v.length > 1) collisions++
   return { records, changes, skipped, collisions }
