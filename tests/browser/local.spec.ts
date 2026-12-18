@@ -147,6 +147,8 @@ test('add another attempt, reject duplicates, recover deletion and import assess
   await expect(page.locator('dialog')).toHaveCount(0)
   await route(page, 'problems')
   await expect(page.getByText('Test record', { exact: true })).toBeVisible()
+  await page.evaluate(() => navigator.serviceWorker.ready.then(() => true))
+  await page.context().setOffline(true)
   await route(page, 'contests')
   await button(page, 'Import CSV').click()
   await page.getByLabel('Select file').setInputFiles({
@@ -157,6 +159,7 @@ test('add another attempt, reject duplicates, recover deletion and import assess
     ),
   })
   await button(page, 'Confirm import').click()
+  await expect(page.locator('.chart svg').first()).toBeVisible()
   await page.getByText('College Round', { exact: true }).click()
   await expect(page.locator('dialog')).toContainText('17')
   await button(page, 'Edit').click()
@@ -172,8 +175,12 @@ test('timer survives refresh and palette finds the saved session', async ({ page
   await button(page, 'Finish & save').click()
   await expect(page.locator('dialog')).toHaveCount(0)
   await page.keyboard.press('Control+k')
-  await page.getByPlaceholder('Find a record, topic or page').fill('Deep work')
-  await expect(page.locator('dialog')).toContainText('Deep work')
+  await expect(page.getByPlaceholder('Find a record, topic or page')).toBeFocused()
+  await page.keyboard.type('Deep work')
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('dialog', { name: 'Deep work' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
 })
 
 test('offline interview autosave, prediction grading, custom trace, revision and retry', async ({
@@ -379,7 +386,9 @@ test('weekly report compares prior activity and exports a recommendation without
   await expect(button(page, 'Start round')).toBeVisible()
 })
 
-test('a large library stays searchable offline and preserves selection across pages', async ({ page }) => {
+test('a large library stays searchable offline and preserves selection across pages', async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 360, height: 800 })
   await page.goto('/#settings')
   await page.evaluate(() => navigator.serviceWorker.ready.then(() => true))
@@ -425,6 +434,5 @@ test('a large library stays searchable offline and preserves selection across pa
   await pager.selectOption({ value: last! })
   await expect(button(page, 'Next problems')).toBeDisabled()
   await expect(rows.last()).toContainText('Exercise 125')
-  await expect(page.locator('body')).toBeVisible()
   expect(await page.evaluate(() => document.body.scrollWidth)).toBeLessThanOrEqual(360)
 })

@@ -28,6 +28,12 @@ The shell works without Firebase. **Local only** means the current browser profi
 
 Use Ctrl/⌘ K to find a page, topic or record. Press N to log a problem. Log time either on attempts or in separate study sessions to avoid counting the same minutes twice.
 
+## Working with a large library
+
+Problems, scheduled reviews, study activity, import previews and version histories show up to 40 entries per page. Use the page selector to jump ahead. Search and filters cover the entire problem library. Checked problems stay selected across pages and filters until you tag them or choose **Clear selection**.
+
+A local web build without a Firebase project skips the Firebase SDK. The emulator build still uses the synthetic test project. Charts load when you open a page that needs them. Let the service worker finish installing on the first visit before going offline.
+
 ## Plan a study week
 
 - **Revisions → Next seven days** groups overdue problems with today. Pick a date to see its problems. The forecast and daily planner use the median of up to five timed reviews per problem. New problems use the median of the latest 15 timed reviews across all problems, or 10 minutes if there is no history.

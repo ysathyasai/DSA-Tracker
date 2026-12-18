@@ -157,9 +157,19 @@ export function stats(rows: Row[], today = day()) {
       (r.kind === 'problem' && r.status !== 'Not started' && !attempted.has(r.id)),
   )
   const days = new Map<string, Row[]>()
-  for (const a of activity) days.set(a.date, [...(days.get(a.date) || []), a])
-  const minutes = (start = '', end = today) =>
-    activity.filter((r) => r.date >= start && r.date <= end).reduce((s, r) => s + num(r.minutes), 0)
+  const totals = new Map<string, number>()
+  for (const a of activity) {
+    const entries = days.get(a.date)
+    if (entries) entries.push(a)
+    else days.set(a.date, [a])
+    totals.set(a.date, (totals.get(a.date) ?? 0) + num(a.minutes))
+  }
+  const minutes = (start = '', end = today) => {
+    if (start === end) return totals.get(start) ?? 0
+    let total = 0
+    for (const [date, value] of totals) if (date >= start && date <= end) total += value
+    return total
+  }
   const dates = [...days.keys()].filter((d) => d <= today).sort()
   let streak = 0,
     longest = 0,
@@ -193,7 +203,7 @@ export function stats(rows: Row[], today = day()) {
     patterns: percent(drills.filter((d) => d.guess === d.title).length, drills.length),
   }
 }
-export function mastery(rows: Row[], topic: string, settings: Row) {
+export function mastery(rows: Row[], topic: string, settings: Row, today = day()) {
   const related = rows.filter((r) => r.topic === topic)
   const ps = related.filter((r) => r.kind === 'problem' && r.status !== 'Not started')
   const wins = ps.filter(solved)
@@ -210,7 +220,7 @@ export function mastery(rows: Row[], topic: string, settings: Row) {
       ) * (own.some((p) => p.difficulty === 'Hard') ? 1 : 0.6),
     Recall: recalled.length / Math.max(3, reviews.length),
     Retention:
-      wins.filter((p) => num(p.stage) >= 3 && p.next >= day()).length / Math.max(wins.length, 3),
+      wins.filter((p) => num(p.stage) >= 3 && p.next >= today).length / Math.max(wins.length, 3),
     Patterns: drills.filter((r) => r.guess === r.title).length / Math.max(3, drills.length),
     Complexity: wins.filter((p) => p.time && p.space).length / Math.max(3, wins.length),
     Optimization:

@@ -1,17 +1,28 @@
+import { useEffect, useState } from 'react'
 import type { Row } from './model'
-import {
-  AreaChart,
-  Area,
-  LineChart,
-  Line,
-  XAxis,
-  YAxis,
-  ResponsiveContainer,
-  Tooltip,
-  CartesianGrid,
-} from 'recharts'
+
+// The service worker precaches these modules for offline visits. Routes without
+// charts don't need to evaluate the chart library during startup.
+function useCharts() {
+  const [charts, set] = useState<typeof import('./chartComponents') | null>()
+  useEffect(() => {
+    void import('./chartComponents').then(set, () => set(null))
+  }, [])
+  return charts
+}
+
+function Placeholder({ failed }: { failed: boolean }) {
+  return (
+    <div className="chart" role="status">
+      <p>{failed ? 'Chart unavailable. Reload when online to retry.' : 'Loading chart…'}</p>
+    </div>
+  )
+}
 
 export function StudyChart({ data }: { data: { name: string; minutes: number }[] }) {
+  const charts = useCharts()
+  if (!charts) return <Placeholder failed={charts === null} />
+  const { AreaChart, Area, XAxis, YAxis, ResponsiveContainer, Tooltip, CartesianGrid } = charts
   return (
     <div className="chart">
       <ResponsiveContainer>
@@ -41,6 +52,9 @@ export function StudyChart({ data }: { data: { name: string; minutes: number }[]
 }
 
 export function ContestChart({ contests }: { contests: Row[] }) {
+  const charts = useCharts()
+  if (!charts) return <Placeholder failed={charts === null} />
+  const { LineChart, Line, XAxis, YAxis, ResponsiveContainer, Tooltip, CartesianGrid } = charts
   return (
     <div className="chart">
       <ResponsiveContainer>

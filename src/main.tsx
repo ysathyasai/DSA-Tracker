@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { useLiveQuery } from 'dexie-react-hooks'
 import type { User } from 'firebase/auth'
@@ -92,7 +92,6 @@ function Workspace({ user, cloud }: { user: User | null; cloud?: Services }) {
   const focus = useLiveQuery(async () => (await db.meta.get('timer')) ?? null, [db])
   const timer = num(focus?.value)
   const [today, update] = useState(day())
-  const seconds = useClock(timer)
   const [install, setInstall] = useState<Event & { prompt: () => Promise<void> }>()
   const [updateSW, setUpdateSW] = useState<() => void>()
   useEffect(() => {
@@ -185,7 +184,9 @@ function Workspace({ user, cloud }: { user: User | null; cloud?: Services }) {
     const topics = [...curriculum.filter((t) => !map.has(t.id)), ...custom].sort(
       (a, b) => num(a.order) - num(b.order),
     )
-    const scores = Object.fromEntries(topics.map((t) => [t.title, mastery(rows, t.title, settings)]))
+    const scores = Object.fromEntries(
+      topics.map((t) => [t.title, mastery(rows, t.title, settings, today)]),
+    )
     const data = stats(rows, today)
     const forecast = schedule(data.problems, data.revisions, today)
     return { settings, map, rows, topics, scores, data, forecast }
@@ -360,7 +361,7 @@ function Workspace({ user, cloud }: { user: User | null; cloud?: Services }) {
               {timer > 0 && (
                 <button className="textLink" onClick={() => ctx.open('timer')}>
                   <Timer />
-                  {clock(seconds)}
+                  <Elapsed start={timer} />
                 </button>
               )}
               <button className="search" aria-label="Search" onClick={() => ctx.open('search')}>
@@ -415,6 +416,9 @@ function Workspace({ user, cloud }: { user: User | null; cloud?: Services }) {
     </AppContext.Provider>
   )
 }
+function Elapsed({ start }: { start: number }) {
+  return <>{clock(useClock(start))}</>
+}
 function Dialogs({ dialog: d }: { dialog: Dialog }) {
   const r = d.row!
   switch (d.type) {
@@ -442,8 +446,20 @@ function Dialogs({ dialog: d }: { dialog: Dialog }) {
 }
 function Palette() {
   const [q, set] = useState('')
+  const search = useRef<HTMLInputElement>(null)
+  useEffect(() => search.current?.focus(), [])
   const { close, open, rows, topics } = useForge()
-  const match = (title: string) => title.toLowerCase().includes(q.toLowerCase())
+  const query = q.trim().toLowerCase()
+  const match = (title: string) => title.toLowerCase().includes(query)
+  const records: Row[] = []
+  for (const row of rows) {
+    if (records.length >= 20) break
+    if (row.kind !== 'topic' && (!query || match(Object.values(row).join(' ')))) records.push(row)
+  }
+  for (const topic of topics) {
+    if (records.length >= 20) break
+    if (!query || match(Object.values(topic).join(' '))) records.push(topic)
+  }
   const results = [
     ...routes
       .filter((k) => match(pages[k][0]))
@@ -455,24 +471,24 @@ function Palette() {
           go(k)
         },
       })),
-    ...[...rows.filter((r) => r.kind !== 'topic'), ...topics]
-      .filter((r) => match(Object.values(r).join(' ')))
-      .slice(0, 20)
-      .map((r: Row) => ({
-        title: r.title,
-        kind: r.kind,
-        click: () => open(r.kind === 'problem' ? 'details' : r.kind === 'topic' ? 'topic' : 'view', r),
-      })),
+    ...records.map((r) => ({
+      title: r.title,
+      kind: r.kind,
+      click: () => open(r.kind === 'problem' ? 'details' : r.kind === 'topic' ? 'topic' : 'view', r),
+    })),
   ]
   return (
     <Modal title="Search & commands" close={close}>
       <input
-        autoFocus
+        ref={search}
         placeholder="Find a record, topic or page"
         value={q}
         onChange={(e) => set(e.target.value)}
         onKeyDown={(e) => {
-          if (e.key === 'Enter') results[0]?.click()
+          if (e.key !== 'Enter' || e.nativeEvent.isComposing) return
+          // Do not let Enter also click the newly focused dialog's close button.
+          e.preventDefault()
+          results[0]?.click()
         }}
       />
       <button className="line" onClick={() => open('edit', create('problem'))}>
@@ -488,7 +504,12 @@ function Palette() {
   )
 }
 const root = createRoot(document.getElementById('root')!)
-if (import.meta.env.MODE === 'android') root.render(<Root />)
+// A local-only build has no Firebase project. Open IndexedDB without loading the SDK.
+if (
+  import.meta.env.MODE === 'android' ||
+  (import.meta.env.MODE !== 'emulator' && !import.meta.env.VITE_FIREBASE_PROJECT_ID)
+)
+  root.render(<Root />)
 else
   void import('./cloud')
     .then((cloud) => root.render(<Root cloud={cloud} />))

@@ -371,8 +371,12 @@ export function Problems() {
   const filtered = useMemo(() => {
     const filters = Object.entries(filter).filter(([key, value]) => key !== 'sort' && value)
     return data.problems
-      .filter((r) => filters.every(([key, value]) => r[key] === value) &&
-        (!query || [r.title, r.external, r.platform, r.tags, r.topic].join(' ').toLowerCase().includes(query)))
+      .filter(
+        (r) =>
+          filters.every(([key, value]) => r[key] === value) &&
+          (!query ||
+            [r.title, r.external, r.platform, r.tags, r.topic].join(' ').toLowerCase().includes(query)),
+      )
       .sort((a, b) =>
         filter.sort === 'Name'
           ? a.title.localeCompare(b.title)
@@ -456,38 +460,41 @@ export function Problems() {
         {!!ids.length && (
           <div className="actions">
             <input
-              aria-label="Tag selected problems" placeholder="Tag selected problems"
+              aria-label="Tag selected problems"
+              placeholder="Tag selected problems"
               value={tag}
               onChange={(e) => tagSet(e.target.value)}
             />
             <button className="secondary" disabled={!tag.trim()} onClick={bulk}>
               Tag {ids.length} problems
             </button>
-            <button className="subtle" onClick={() => select([])}>Clear selection</button>
-          </div>
-        )}
-        <PagedList items={filtered} label="problems" key={JSON.stringify([query,filter])}>
-        {(p) => (
-          <div className="problemLine" key={p.id}>
-            <input
-              type="checkbox"
-              aria-label={'Select ' + p.title}
-              checked={selected.has(p.id)}
-              onChange={() =>
-                select(selected.has(p.id) ? ids.filter((id) => id !== p.id) : [...ids, p.id])
-              }
-            />
-            <button className="line" onClick={() => open('details', p)}>
-              <div>
-                <b>{p.title}</b>
-                <small>{[p.platform, p.topic, p.date, p.tags].filter(Boolean).join(' · ')}</small>
-              </div>
-              <span className={'chip ' + p.difficulty}>{p.difficulty}</span>
-              <span>{p.status}</span>
-              <ChevronRight />
+            <button className="subtle" onClick={() => select([])}>
+              Clear selection
             </button>
           </div>
         )}
+        <PagedList items={filtered} label="problems" key={JSON.stringify([query, filter])}>
+          {(p) => (
+            <div className="problemLine" key={p.id}>
+              <input
+                type="checkbox"
+                aria-label={'Select ' + p.title}
+                checked={selected.has(p.id)}
+                onChange={() =>
+                  select(selected.has(p.id) ? ids.filter((id) => id !== p.id) : [...ids, p.id])
+                }
+              />
+              <button className="line" onClick={() => open('details', p)}>
+                <div>
+                  <b>{p.title}</b>
+                  <small>{[p.platform, p.topic, p.date, p.tags].filter(Boolean).join(' · ')}</small>
+                </div>
+                <span className={'chip ' + p.difficulty}>{p.difficulty}</span>
+                <span>{p.status}</span>
+                <ChevronRight />
+              </button>
+            </div>
+          )}
         </PagedList>
         {!filtered.length && (
           <Empty

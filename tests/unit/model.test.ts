@@ -121,3 +121,19 @@ test('csv handles quotes, classification, dates, duplicate platform IDs and norm
   expect(parsed.records[0].assistance).toBe('Unknown')
   expect(() => parseFile('name,date\nBad,2025-13-90', 'csv', 'problem', [])).toThrow()
 })
+
+test('study totals use inclusive date windows and keep same-day entries in input order', () => {
+  const entries = [
+    create('session', { title: 'First', date: '2026-01-01', minutes: '12' }),
+    create('session', { title: 'Later', date: '2026-01-03', minutes: '99' }),
+    create('session', { title: 'Second', date: '2026-01-01', minutes: '7' }),
+    create('session', { title: 'Today', date: '2026-01-02', minutes: '20' }),
+  ]
+  const data = stats(entries, '2026-01-02')
+  expect(data.minutes()).toBe(39)
+  expect(data.minutes('2026-01-02')).toBe(20)
+  expect(data.minutes('2026-01-01', '2026-01-01')).toBe(19)
+  expect(data.minutes('2026-01-02', '2026-01-03')).toBe(119)
+  expect(data.minutes('2026-01-04', '2026-01-04')).toBe(0)
+  expect(data.days.get('2026-01-01')).toEqual([entries[0], entries[2]])
+})

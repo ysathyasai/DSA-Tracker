@@ -1,3 +1,4 @@
+import { PagedList } from './PagedList'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useState } from 'react'
 import { android } from './device'
@@ -214,12 +215,16 @@ export function Settings() {
         ))}
         <details onToggle={(e) => showHistory(e.currentTarget.open)}>
           <summary>Browse all version histories</summary>
-          {historyOpen && [...map.values()].map((v) => (
-            <button key={v[0].record} className="line" onClick={() => open('versions', v[0].value)}>
-              {v[0].value.title} · {v[0].value.kind}
-              <ChevronRight />
-            </button>
-          ))}
+          {historyOpen && (
+            <PagedList label="histories" items={[...map.values()]}>
+              {(v) => (
+                <button key={v[0].record} className="line" onClick={() => open('versions', v[0].value)}>
+                  {v[0].value.title} · {v[0].value.kind}
+                  <ChevronRight />
+                </button>
+              )}
+            </PagedList>
+          )}
         </details>
         {user && (
           <div className="actions">
@@ -329,11 +334,16 @@ function Importer({ initial }: { initial: Kind }) {
           </p>
           <details>
             <summary>Review records</summary>
-            {[...preview.records, ...preview.changes.map((c) => c.value)].map((r, i) => (
-              <p key={i}>
-                {r.kind} · {r.title}
-              </p>
-            ))}
+            <PagedList
+              label="import preview"
+              items={[...preview.records, ...preview.changes.map((c) => c.value)]}
+            >
+              {(r, i) => (
+                <p key={i}>
+                  {r.kind} · {r.title}
+                </p>
+              )}
+            </PagedList>
           </details>
           <p>
             Existing data will be backed up before import. Restoring older versions leaves newer history

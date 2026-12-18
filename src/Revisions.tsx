@@ -1,3 +1,4 @@
+import { PagedList } from './PagedList'
 import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { CalendarDays, CalendarPlus, ChevronRight, History, Play, Timer, RotateCcw } from 'lucide-react'
@@ -201,24 +202,26 @@ function SessionSetup({ due, fallback }: { due: Scheduled[]; fallback: number })
     </Panel>
   )
 }
-function ReviewList({ items, empty }: { items: Scheduled[]; empty: string }) {
+function ReviewList({ items, label }: { items: Scheduled[]; label: string }) {
   const { open } = useForge()
   return items.length ? (
-    items.map(({ problem: p, minutes, lastGrade }) => (
-      <button key={p.id} className="line" onClick={() => open('review', p)}>
-        <div>
-          <b>{p.title}</b>
-          <small>
-            {[p.topic, p.next, lastGrade ? 'Last rated ' + lastGrade : ''].filter(Boolean).join(' · ')}
-          </small>
-        </div>
-        <span>
-          ~{minutes} min <ChevronRight />
-        </span>
-      </button>
-    ))
+    <PagedList items={items} label={label}>
+      {({ problem: p, minutes, lastGrade }) => (
+        <button key={p.id} className="line" onClick={() => open('review', p)}>
+          <div>
+            <b>{p.title}</b>
+            <small>
+              {[p.topic, p.next, lastGrade ? 'Last rated ' + lastGrade : ''].filter(Boolean).join(' · ')}
+            </small>
+          </div>
+          <span>
+            ~{minutes} min <ChevronRight />
+          </span>
+        </button>
+      )}
+    </PagedList>
   ) : (
-    <p>{empty}</p>
+    <p>No reviews scheduled for this day.</p>
   )
 }
 
@@ -287,11 +290,11 @@ export function Revisions() {
           </small>
         }
       >
-        <ReviewList items={chosen.items} empty="No reviews scheduled for this day." />
+        <ReviewList key={chosen.date} items={chosen.items} label="scheduled reviews" />
       </Panel>
       {!active && future.length > 0 && (
         <Panel title="Upcoming" aside={<small>{future.length} scheduled</small>}>
-          <ReviewList items={future} empty="" />
+          <ReviewList items={future} label="upcoming reviews" />
         </Panel>
       )}
       <Panel title="Revision history" icon={History}>

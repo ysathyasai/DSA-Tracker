@@ -37,7 +37,9 @@ test('a batch can be restored once, with linked revisions and no extra uploads o
   const db = new ForgeDB(crypto.randomUUID())
   try {
     const rows = Array.from({ length: 250 }, (_, i) => ({
-      platform: 'Other', external: String(i), title: 'Entry ' + i,
+      platform: 'Other',
+      external: String(i),
+      title: 'Entry ' + i,
       revisions: [{ date: '2026-01-01', grade: 'Good' }],
     }))
     const parsed = parseFile(JSON.stringify(rows), 'json', 'problem', [])

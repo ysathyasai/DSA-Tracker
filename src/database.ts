@@ -63,8 +63,7 @@ export class ForgeDB extends Dexie {
       for (const { value, base = [], deleted = false } of edits) {
         if (!value.id || base.some((c) => c.record !== value.id)) throw Error('Invalid record identity')
         if (value.kind === 'problem' && !deleted) {
-          if (problems.hasOther(value))
-            throw Error('Problem already exists. Record an attempt instead.')
+          if (problems.hasOther(value)) throw Error('Problem already exists. Record an attempt instead.')
           problems.add(value)
         }
         const change: Change = {
