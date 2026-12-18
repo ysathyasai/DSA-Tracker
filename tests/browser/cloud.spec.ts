@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test'
+import { expect, firefox, test, type Page } from '@playwright/test'
 import { add, button, edit, route } from './actions'
 const email = 'forge' + Date.now() + '@example.test'
 async function enter(p: Page, account = email) {
@@ -7,6 +7,14 @@ async function enter(p: Page, account = email) {
   await p.getByLabel('Emulator email').fill(account)
   await button(p, 'Emulator sign in').click()
   await expect(button(p, 'Synced')).toBeVisible({ timeout: 20000 })
+}
+async function eraseCloud(p: Page) {
+  await route(p, 'settings')
+  await button(p, 'Delete cloud data').click()
+  await p.getByLabel('Type DELETE').fill('DELETE')
+  await button(p, 'Confirm deletion').click()
+  await expect(p.locator('dialog')).toHaveCount(0)
+  await expect(button(p, 'Cloud reset')).toBeVisible()
 }
 test('two-way sync, reconnect, conflict preservation and deletion across isolated clients', async ({
   browser,
@@ -72,12 +80,7 @@ test('two-way sync, reconnect, conflict preservation and deletion across isolate
   await expect(button(desk, 'Synced')).toBeVisible()
   await expect(desk.getByText('Private record', { exact: true })).toHaveCount(0)
   await expect(desk.getByText('Second problem', { exact: true })).toBeVisible()
-  await route(desk, 'settings')
-  await button(desk, 'Delete cloud data').click()
-  await desk.getByLabel('Type DELETE').fill('DELETE')
-  await button(desk, 'Confirm deletion').click()
-  await expect(desk.locator('dialog')).toHaveCount(0)
-  await expect(button(desk, 'Cloud reset')).toBeVisible()
+  await eraseCloud(desk)
   await button(desk, 'Clear old local cache').click()
   await expect(button(desk, 'Synced')).toBeVisible()
   await route(desk, 'problems')
@@ -86,6 +89,63 @@ test('two-way sync, reconnect, conflict preservation and deletion across isolate
   await desk.close()
   await phone.close()
 })
+
+test('Chromium can recover offline work without replaying it after a Firefox reset', async ({
+  page: chromium,
+  baseURL,
+}) => {
+  // Override the system Chromium executable inherited from the local Playwright configuration.
+  const browser = await firefox.launch({ executablePath: firefox.executablePath() })
+  try {
+    const desktop = await browser.newPage({ baseURL })
+    const account = 'reset' + email
+    await enter(desktop, account)
+    await enter(chromium, account)
+    await add(chromium, 'Before reset')
+    await expect(desktop.getByText('Before reset', { exact: true })).toBeVisible()
+    await expect(button(chromium, 'Synced')).toBeVisible()
+    await chromium.evaluate(() => navigator.serviceWorker.ready.then(() => true))
+    await chromium.context().setOffline(true)
+    await expect(button(chromium, 'Offline')).toBeVisible()
+    await add(chromium, 'Offline work')
+    await chromium.reload()
+    await expect(chromium.getByText('Offline work', { exact: true })).toBeVisible()
+
+    await eraseCloud(desktop)
+    await chromium.context().setOffline(false)
+    await expect(button(chromium, 'Cloud reset')).toBeVisible({ timeout: 30000 })
+    await route(chromium, 'settings')
+    await expect(chromium.getByText(/^[1-9]\d* pending changes/)).toBeVisible()
+    const backup = chromium.waitForEvent('download')
+    await button(chromium, 'Export JSON').click()
+    const backupPath = await (await backup).path()
+    const guest = await browser.newPage({ baseURL })
+    await guest.goto('/#settings')
+    await expect(button(guest, 'Local only')).toBeVisible()
+    await button(guest, 'Import records').click()
+    await guest.getByLabel('Select file').setInputFiles(backupPath)
+    await button(guest, 'Confirm import').click()
+    await expect(guest.locator('dialog')).toHaveCount(0)
+    await route(guest, 'problems')
+    await expect(guest.getByText('Offline work', { exact: true })).toBeVisible()
+
+    for (const client of [desktop, chromium]) {
+      client.once('dialog', (dialog) => dialog.accept())
+      await button(client, 'Clear old local cache').click()
+      await expect(button(client, 'Synced')).toBeVisible()
+      await route(client, 'problems')
+    }
+    await add(desktop, 'After reset')
+    await expect(chromium.getByText('After reset', { exact: true })).toBeVisible()
+    for (const client of [desktop, chromium]) {
+      await expect(client.getByText('Before reset', { exact: true })).toHaveCount(0)
+      await expect(client.getByText('Offline work', { exact: true })).toHaveCount(0)
+    }
+  } finally {
+    await browser.close()
+  }
+})
+
 test('a finished offline round syncs once with its code and replay while drafts stay local', async ({
   browser,
 }) => {
