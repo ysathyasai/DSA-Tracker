@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test'
+import { test, expect, type Browser, type Page } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
 import { add, button, route } from './actions'
 for (const width of [1440, 810, 390]) {
@@ -33,6 +33,22 @@ for (const width of [1440, 810, 390]) {
     expect(errors).toEqual([])
   })
 }
+
+async function restoreInNewProfile(page: Page, browser: Browser) {
+  await route(page, 'settings')
+  const file = page.waitForEvent('download')
+  await button(page, 'Export JSON').click()
+  const path = await (await file).path()
+  const other = await browser.newPage()
+  await other.goto('/#settings')
+  await button(other, 'Import records').click()
+  await other.getByLabel('Select file').setInputFiles(path)
+  await button(other, 'Confirm import').click()
+  await expect(other.locator('dialog')).toHaveCount(0)
+  await route(other, 'problems')
+  return other
+}
+
 test('offline app shell, record persistence, revision history and backup restore', async ({
   page,
   browser,
@@ -52,17 +68,7 @@ test('offline app shell, record persistence, revision history and backup restore
   await expect(page.locator('dialog pre')).toContainText('int first')
   await page.getByRole('button', { name: /Good ·/ }).click()
   await expect(page.locator('dialog')).toHaveCount(0)
-  await route(page, 'settings')
-  const file = page.waitForEvent('download')
-  await button(page, 'Export JSON').click()
-  const path = await (await file).path()
-  const other = await browser.newPage()
-  await other.goto('/#settings')
-  await button(other, 'Import records').click()
-  await other.getByLabel('Select file').setInputFiles(path)
-  await button(other, 'Confirm import').click()
-  await expect(other.locator('dialog')).toHaveCount(0)
-  await route(other, 'problems')
+  const other = await restoreInNewProfile(page, browser)
   await other.getByText('Array rotate', { exact: true }).click()
   await expect(other.locator('dialog')).toContainText('revision Good')
   await button(other, 'Close').click()
@@ -386,12 +392,14 @@ test('weekly report compares prior activity and exports a recommendation without
   await expect(button(page, 'Start round')).toBeVisible()
 })
 
-test('a large library stays searchable offline and preserves selection across pages', async ({
+test('a large offline library preserves every problem and cross-page tags after restore', async ({
   page,
+  browser,
 }) => {
   await page.setViewportSize({ width: 360, height: 800 })
   await page.goto('/#settings')
   await page.evaluate(() => navigator.serviceWorker.ready.then(() => true))
+  await page.context().setOffline(true)
   const batch = Array.from({ length: 125 }, (_, i) => ({
     title: 'Exercise ' + String(i + 1).padStart(3, '0'),
     date: '2025-01-01',
@@ -408,31 +416,43 @@ test('a large library stays searchable offline and preserves selection across pa
   await button(page, 'Confirm import').click()
   await expect(page.locator('dialog')).toHaveCount(0)
   await route(page, 'problems')
-  await page.context().setOffline(true)
   await page.reload()
   await page.getByLabel('sort', { exact: true }).selectOption('Name')
   const pager = page.getByLabel('problems page', { exact: true })
   const rows = page.locator('.problemLine')
-  await expect(rows.first()).toContainText('Exercise 001')
-  expect(await rows.count()).toBeLessThan(batch.length)
+  const titles = batch.map((record) => record.title)
+  const pageSize = 40
+  const lastPage = Math.ceil(titles.length / pageSize)
+  await expect(rows).toHaveCount(pageSize)
   await page.getByLabel('Select Exercise 001').check()
-  await button(page, 'Next problems').click()
-  await rows.first().getByRole('checkbox').check()
+  await pager.selectOption({ label: String(lastPage) })
+  await page.getByLabel('Select Exercise 125').check()
   await page.getByLabel('Tag selected problems').fill('exam')
   page.once('dialog', (dialog) => dialog.accept())
   await button(page, 'Tag 2 problems').click()
   await expect(page.getByLabel('Tag selected problems')).toHaveCount(0)
   const search = page.getByLabel('Search problems')
   await search.fill('exam')
-  await expect(rows).toHaveCount(2)
-  await expect(rows.first()).toContainText('Exercise 001')
+  const tagged = ['Exercise 001', 'Exercise 125']
+  await expect(rows.locator('b')).toHaveText(tagged)
   await search.fill('Exercise 125')
   await expect(rows).toHaveCount(1)
   await search.clear()
   await expect(button(page, 'Previous problems')).toBeDisabled()
-  const last = await pager.locator('option').last().getAttribute('value')
-  await pager.selectOption({ value: last! })
-  await expect(button(page, 'Next problems')).toBeDisabled()
-  await expect(rows.last()).toContainText('Exercise 125')
   expect(await page.evaluate(() => document.body.scrollWidth)).toBeLessThanOrEqual(360)
+
+  const restored = await restoreInNewProfile(page, browser)
+  await restored.evaluate(() => navigator.serviceWorker.ready.then(() => true))
+  await restored.context().setOffline(true)
+  await restored.reload()
+  await restored.getByLabel('sort', { exact: true }).selectOption('Name')
+  const restoredTitles = restored.locator('.problemLine b')
+  for (let start = 0; start < titles.length; start += pageSize) {
+    if (start) await button(restored, 'Next problems').click()
+    await expect(restoredTitles).toHaveText(titles.slice(start, start + pageSize))
+  }
+  await expect(button(restored, 'Next problems')).toBeDisabled()
+  await restored.getByLabel('Search problems').fill('exam')
+  await expect(restoredTitles).toHaveText(tagged)
+  await restored.close()
 })
