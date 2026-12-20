@@ -155,6 +155,14 @@ function Workspace({ user, cloud }: { user: User | null; cloud?: Services }) {
     return () => clearTimeout(id)
   }, [toast])
   useEffect(() => {
+    if (android || online) return
+    // A tab reloaded offline can miss the browser's online event.
+    const check = window.setInterval(() => {
+      if (navigator.onLine) setOnline(true)
+    }, 5000)
+    return () => window.clearInterval(check)
+  }, [online])
+  useEffect(() => {
     if (cloud && user && online)
       return cloud.synchronize(db, (s, m = '') => {
         report(s)

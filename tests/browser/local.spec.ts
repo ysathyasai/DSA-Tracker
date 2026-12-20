@@ -34,6 +34,20 @@ for (const width of [1440, 810, 390]) {
   })
 }
 
+test('an offline reload recovers when the browser misses the online event', async ({ page }) => {
+  await page.goto('/#problems')
+  await page.evaluate(() => navigator.serviceWorker.ready.then(() => true))
+  await page.context().setOffline(true)
+  await page.addInitScript(() => {
+    window.addEventListener('online', (event) => event.stopImmediatePropagation(), { capture: true })
+  })
+  await page.reload()
+  await expect(button(page, 'Offline')).toBeVisible()
+  await page.context().setOffline(false)
+  await expect.poll(() => page.evaluate(() => navigator.onLine)).toBe(true)
+  await expect(button(page, 'Local only')).toBeVisible()
+})
+
 async function restoreInNewProfile(page: Page, browser: Browser) {
   await route(page, 'settings')
   const file = page.waitForEvent('download')
