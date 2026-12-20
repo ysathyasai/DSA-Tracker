@@ -1289,3 +1289,22 @@ body:has(dialog[open]) {
     font-size: 16px;
   }
 }
+.pager {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  margin-block: 10px;
+  scroll-margin-top: 12px;
+}
+.pager small {
+  margin-right: auto;
+  font-variant-numeric: tabular-nums;
+}
+.pager select {
+  width: auto;
+  padding: 7px 9px;
+}
+.pager .icon {
+  height: 40px;
+  width: 40px;
+}

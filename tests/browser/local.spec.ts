@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test'
+import { test, expect, type Browser, type Page } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
 import { add, button, route } from './actions'
 for (const width of [1440, 810, 390]) {
@@ -33,6 +33,36 @@ for (const width of [1440, 810, 390]) {
     expect(errors).toEqual([])
   })
 }
+
+test('an offline reload recovers when the browser misses the online event', async ({ page }) => {
+  await page.goto('/#problems')
+  await page.evaluate(() => navigator.serviceWorker.ready.then(() => true))
+  await page.context().setOffline(true)
+  await page.addInitScript(() => {
+    window.addEventListener('online', (event) => event.stopImmediatePropagation(), { capture: true })
+  })
+  await page.reload()
+  await expect(button(page, 'Offline')).toBeVisible()
+  await page.context().setOffline(false)
+  await expect.poll(() => page.evaluate(() => navigator.onLine)).toBe(true)
+  await expect(button(page, 'Local only')).toBeVisible()
+})
+
+async function restoreInNewProfile(page: Page, browser: Browser) {
+  await route(page, 'settings')
+  const file = page.waitForEvent('download')
+  await button(page, 'Export JSON').click()
+  const path = await (await file).path()
+  const other = await browser.newPage()
+  await other.goto('/#settings')
+  await button(other, 'Import records').click()
+  await other.getByLabel('Select file').setInputFiles(path)
+  await button(other, 'Confirm import').click()
+  await expect(other.locator('dialog')).toHaveCount(0)
+  await route(other, 'problems')
+  return other
+}
+
 test('offline app shell, record persistence, revision history and backup restore', async ({
   page,
   browser,
@@ -52,17 +82,7 @@ test('offline app shell, record persistence, revision history and backup restore
   await expect(page.locator('dialog pre')).toContainText('int first')
   await page.getByRole('button', { name: /Good ·/ }).click()
   await expect(page.locator('dialog')).toHaveCount(0)
-  await route(page, 'settings')
-  const file = page.waitForEvent('download')
-  await button(page, 'Export JSON').click()
-  const path = await (await file).path()
-  const other = await browser.newPage()
-  await other.goto('/#settings')
-  await button(other, 'Import records').click()
-  await other.getByLabel('Select file').setInputFiles(path)
-  await button(other, 'Confirm import').click()
-  await expect(other.locator('dialog')).toHaveCount(0)
-  await route(other, 'problems')
+  const other = await restoreInNewProfile(page, browser)
   await other.getByText('Array rotate', { exact: true }).click()
   await expect(other.locator('dialog')).toContainText('revision Good')
   await button(other, 'Close').click()
@@ -147,6 +167,8 @@ test('add another attempt, reject duplicates, recover deletion and import assess
   await expect(page.locator('dialog')).toHaveCount(0)
   await route(page, 'problems')
   await expect(page.getByText('Test record', { exact: true })).toBeVisible()
+  await page.evaluate(() => navigator.serviceWorker.ready.then(() => true))
+  await page.context().setOffline(true)
   await route(page, 'contests')
   await button(page, 'Import CSV').click()
   await page.getByLabel('Select file').setInputFiles({
@@ -157,6 +179,7 @@ test('add another attempt, reject duplicates, recover deletion and import assess
     ),
   })
   await button(page, 'Confirm import').click()
+  await expect(page.locator('.chart svg').first()).toBeVisible()
   await page.getByText('College Round', { exact: true }).click()
   await expect(page.locator('dialog')).toContainText('17')
   await button(page, 'Edit').click()
@@ -172,8 +195,12 @@ test('timer survives refresh and palette finds the saved session', async ({ page
   await button(page, 'Finish & save').click()
   await expect(page.locator('dialog')).toHaveCount(0)
   await page.keyboard.press('Control+k')
-  await page.getByPlaceholder('Find a record, topic or page').fill('Deep work')
-  await expect(page.locator('dialog')).toContainText('Deep work')
+  await expect(page.getByPlaceholder('Find a record, topic or page')).toBeFocused()
+  await page.keyboard.type('Deep work')
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('dialog', { name: 'Deep work' })).toBeVisible()
+  await page.keyboard.press('Escape')
+  await expect(page.getByRole('dialog')).toHaveCount(0)
 })
 
 test('offline interview autosave, prediction grading, custom trace, revision and retry', async ({
@@ -377,4 +404,69 @@ test('weekly report compares prior activity and exports a recommendation without
   expect(text).not.toContain('int first')
   await button(page, 'Try a mock interview').click()
   await expect(button(page, 'Start round')).toBeVisible()
+})
+
+test('a large offline library preserves every problem and cross-page tags after restore', async ({
+  page,
+  browser,
+}) => {
+  await page.setViewportSize({ width: 360, height: 800 })
+  await page.goto('/#settings')
+  await page.evaluate(() => navigator.serviceWorker.ready.then(() => true))
+  await page.context().setOffline(true)
+  const batch = Array.from({ length: 125 }, (_, i) => ({
+    title: 'Exercise ' + String(i + 1).padStart(3, '0'),
+    date: '2025-01-01',
+    next: '2025-01-02',
+    topic: 'Arrays',
+    external: String(i + 1),
+  }))
+  await button(page, 'Import records').click()
+  await page.getByLabel('Select file').setInputFiles({
+    name: 'practice.json',
+    mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify(batch)),
+  })
+  await button(page, 'Confirm import').click()
+  await expect(page.locator('dialog')).toHaveCount(0)
+  await route(page, 'problems')
+  await page.reload()
+  await page.getByLabel('sort', { exact: true }).selectOption('Name')
+  const pager = page.getByLabel('problems page', { exact: true })
+  const rows = page.locator('.problemLine')
+  const titles = batch.map((record) => record.title)
+  const pageSize = 40
+  const lastPage = Math.ceil(titles.length / pageSize)
+  await expect(rows).toHaveCount(pageSize)
+  await page.getByLabel('Select Exercise 001').check()
+  await pager.selectOption({ label: String(lastPage) })
+  await page.getByLabel('Select Exercise 125').check()
+  await page.getByLabel('Tag selected problems').fill('exam')
+  page.once('dialog', (dialog) => dialog.accept())
+  await button(page, 'Tag 2 problems').click()
+  await expect(page.getByLabel('Tag selected problems')).toHaveCount(0)
+  const search = page.getByLabel('Search problems')
+  await search.fill('exam')
+  const tagged = ['Exercise 001', 'Exercise 125']
+  await expect(rows.locator('b')).toHaveText(tagged)
+  await search.fill('Exercise 125')
+  await expect(rows).toHaveCount(1)
+  await search.clear()
+  await expect(button(page, 'Previous problems')).toBeDisabled()
+  expect(await page.evaluate(() => document.body.scrollWidth)).toBeLessThanOrEqual(360)
+
+  const restored = await restoreInNewProfile(page, browser)
+  await restored.evaluate(() => navigator.serviceWorker.ready.then(() => true))
+  await restored.context().setOffline(true)
+  await restored.reload()
+  await restored.getByLabel('sort', { exact: true }).selectOption('Name')
+  const restoredTitles = restored.locator('.problemLine b')
+  for (let start = 0; start < titles.length; start += pageSize) {
+    if (start) await button(restored, 'Next problems').click()
+    await expect(restoredTitles).toHaveText(titles.slice(start, start + pageSize))
+  }
+  await expect(button(restored, 'Next problems')).toBeDisabled()
+  await restored.getByLabel('Search problems').fill('exam')
+  await expect(restoredTitles).toHaveText(tagged)
+  await restored.close()
 })
